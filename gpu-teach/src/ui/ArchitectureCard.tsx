@@ -32,6 +32,7 @@ export function ArchitectureCard({ config: c, era }: { config: GPUConfig; era?: 
         {chip(`warp ${sm.warpSize}${sm.simdWidth < sm.warpSize ? ` / SIMD${sm.simdWidth}` : ''}`, true)}
         {chip(sm.policy.toUpperCase(), true, 'warp scheduling policy')}
         {chip(sm.divergence === 'its' ? 'ITS' : 'SIMT stack', true)}
+        {sm.compaction && chip('Lane compaction', true, 'diverged paths only spend passes on active lanes')}
         {chip(`${sm.sectorBytes} B txns`, true)}
         {chip('Tensor cores', !!sm.tensor)}
         {chip('cp.async', sm.asyncCopy)}

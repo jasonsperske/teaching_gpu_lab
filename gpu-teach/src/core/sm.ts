@@ -17,6 +17,12 @@ import { reconcile, splitPath, type DivergenceModel, type Path } from './diverge
 import type { WarpSchedulerPolicy } from './scheduler';
 import { OPCODES, type Blocker, type OpEnv, type Unit } from './ops';
 
+/** SIMD passes for one instruction: the whole warp, or only active lanes with compaction. */
+export function passesFor(cfg: GPUConfig, activeLanes: number): number {
+  const lanes = cfg.sm.compaction ? activeLanes : cfg.sm.warpSize;
+  return Math.max(1, Math.ceil(lanes / cfg.sm.simdWidth));
+}
+
 export type StallReason = 'memory' | 'async' | 'dependency' | 'pipe' | 'barrier' | 'idle';
 /** When several warps are blocked for different reasons, report the first in this list. */
 export const STALL_ORDER: StallReason[] = ['memory', 'async', 'dependency', 'pipe', 'barrier', 'idle'];
@@ -198,7 +204,7 @@ export class SM {
   private env(_st: OpStmt, loops: number[], p: Path, w: Warp, s: number, cycle: number, ev?: TraceEvent): OpEnv {
     const { cfg, mem, stats } = this.ctx;
     return {
-      cycle, cfg, lanes: p.lanes, passes: Math.ceil(cfg.sm.warpSize / cfg.sm.simdWidth),
+      cycle, cfg, lanes: p.lanes, passes: passesFor(cfg, p.lanes.length),
       perLane: (fn) => p.lanes.map((l) => fn(this.ctxFor(w, l, loops))),
       firstLane: (fn) => fn(this.ctxFor(w, p.lanes[0], loops)),
       setReg: (r, readyAt, fromMemory) => { if (r) { p.regs.set(r, { readyAt, fromMemory }); if (ev) ev.readyAt = readyAt; } },
@@ -234,7 +240,7 @@ export class SM {
         break;
       // #region branch
       case 'branch': {
-        this.busy[s].alu = cycle + Math.ceil(cfg.sm.warpSize / cfg.sm.simdWidth);
+        this.busy[s].alu = cycle + passesFor(cfg, p.lanes.length);
         // Evaluate the condition separately for every active lane.
         const taken: number[] = [], notTaken: number[] = [];
         for (const l of p.lanes) (ins.pred(this.ctxFor(w, l, ins.loops)) ? taken : notTaken).push(l);

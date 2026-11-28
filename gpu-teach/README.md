@@ -32,6 +32,7 @@ src/dsl/
                      Broadcom: VideoCore IV-, VideoCore VII-like
                      Apple: M1-, M5-like
                      Qualcomm: Adreno 6xx-, Adreno 7xx-like
+                     Concepts: Minimal FPGA GPU, Future concept (with lane compaction)
 src/experiments.tsx  curated A/B comparisons
 src/optimize.ts      per-GPU optimization ladders, design numbers and vendor tips (Optimize tab)
 src/ui/              lab UI; simulations run in a Web Worker
@@ -52,6 +53,13 @@ The model uses NVIDIA vocabulary (SM, warp, shared memory), but each concept map
 | tensor cores | tensor cores | (not modeled) | XMX | Neural Accelerators (M5+) | — | — |
 
 VideoCore has only 4096 registers per slice, so most desktop-sized kernels don't fit; the real compiler would spill registers. The kernel list includes 16-register variants that fit.
+
+## Concept designs
+
+Two presets are deliberately not real products:
+
+- **Minimal FPGA GPU**: about the smallest design that still runs SIMT code, buildable from off-the-shelf parts. It's an FPGA (DSP slices as 4 FMA lanes, block RAM for registers, shared memory and cache) plus one 16-bit SDRAM chip at 100 MHz. It has 8-thread warps, one round-robin scheduler and a reconvergence stack. Open designs such as Vortex and tiny-gpu have the same shape.
+- **Future concept**: a speculative design aimed at today's limits. It has 3D-stacked DRAM, a 1 MB register file and 128 warp slots per SM, large unified L1/shared memory, fast matrix units with TMA, and **lane compaction**. Compaction is a mechanism added to the simulator for this preset: with `<Divergence compaction />`, a diverged path takes `ceil(activeLanes / simdWidth)` passes instead of `warpSize / simdWidth`.
 
 ## Defining hardware
 

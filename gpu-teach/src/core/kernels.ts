@@ -32,11 +32,11 @@ export function vectorAdd(stride = 1, opts: { blocks?: number; regs?: number; bl
  *  - 'warp':  the condition is the same for every lane in a warp
  *  - 'lane':  even and odd lanes disagree → every warp diverges
  */
-export function divergentBranch(kind: 'none' | 'warp' | 'lane', opts: { regs?: number; warpSizeHint?: number; blockDim?: number } = {}): Kernel {
+export function divergentBranch(kind: 'none' | 'warp' | 'lane', opts: { regs?: number; warpSizeHint?: number; blockDim?: number; math?: number } = {}): Kernel {
   const blockDim = opts.blockDim ?? 256, blocks = (48 * 256) / blockDim;
   const side = (base: number, op: 'fma' | 'sfu'): Stmt[] => [
     I.ld('x', (t) => base + (t.gtid + t.i * blocks * blockDim) * 4),
-    I[op]('y', 'x'), I[op]('y', 'y'), I[op]('y', 'y'),
+    I[op]('y', 'x'), ...Array.from({ length: (opts.math ?? 3) - 1 }, () => I[op]('y', 'y')),
     I.alu('acc', 'acc', 'y'),
   ];
   const pred = kind === 'warp'

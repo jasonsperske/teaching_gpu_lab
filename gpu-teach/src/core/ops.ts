@@ -28,7 +28,7 @@ export interface OpEnv {
   cfg: GPUConfig;
   /** active lanes of the issuing path */
   lanes: number[];
-  /** warpSize / simdWidth: how many clocks the SIMD needs for one warp */
+  /** warpSize / simdWidth: how many clocks the SIMD needs for one warp (active lanes only, with lane compaction) */
   passes: number;
   /** evaluate a per-thread function for every active lane */
   perLane<T>(fn: LaneFn<T>): T[];

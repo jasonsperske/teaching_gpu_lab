@@ -122,6 +122,7 @@ export const WORKLOADS: Workload[] = [
     },
     notes: (cfg) => [
       ...fitNote(cfg, fitBlock(cfg), 32),
+      ...(cfg.sm.compaction ? ['This GPU has lane compaction: a diverged path only spends SIMD passes on its active lanes, so making branches uniform buys little here.'] : []),
       ...(cfg.sm.divergence === 'its' ? ['This GPU has independent thread scheduling, which overlaps the two sides\' memory stalls. It still can\'t fill the lanes that are switched off, so uniform branches remain the real fix.'] : []),
     ],
   },
@@ -232,9 +233,10 @@ export function designNumbers(cfg: GPUConfig): [string, string][] {
   ];
 }
 
-export type Vendor = 'nvidia' | 'amd' | 'intel' | 'apple' | 'qualcomm' | 'broadcom';
+export type Vendor = 'nvidia' | 'amd' | 'intel' | 'apple' | 'qualcomm' | 'broadcom' | 'concept';
 
 export function vendorOf(p: PresetName): Vendor {
+  if (p === 'Minimal' || p === 'Future') return 'concept';
   if (p.startsWith('Wave')) return 'amd';
   if (p.startsWith('Arc')) return 'intel';
   if (p.startsWith('Apple')) return 'apple';
@@ -244,7 +246,7 @@ export function vendorOf(p: PresetName): Vendor {
 }
 
 export const VENDOR_LABEL: Record<Vendor, string> = {
-  nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel Arc', apple: 'Apple silicon', qualcomm: 'Qualcomm Adreno', broadcom: 'Broadcom VideoCore',
+  nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel Arc', apple: 'Apple silicon', qualcomm: 'Qualcomm Adreno', broadcom: 'Broadcom VideoCore', concept: 'Concept designs',
 };
 
 /** Practical advice for real code on each vendor's GPUs, beyond what the model simulates. */
@@ -286,6 +288,32 @@ export const VENDOR_TIPS: Record<Vendor, string[]> = {
     'Keep workgroups small (64–128 invocations). Large desktop-style blocks may not fit at all.',
     'On VideoCore VI/VII (Pi 4/5) compute goes through Mesa\'s v3dv Vulkan driver, and shared memory is backed by ordinary memory, so it doesn\'t give desktop-style speedups. VideoCore IV has no standard compute API; community tools program its QPUs directly.',
   ],
+  // Concept presets carry their own notes in PRESET_TIPS; this is only a fallback.
+  concept: ['A concept design, not a product. Its numbers show a direction, not a datasheet.'],
+};
+
+/** Concept presets get their own notes instead of vendor tips. */
+export const PRESET_TIPS: Partial<Record<PresetName, { title: string; tips: string[] }>> = {
+  Minimal: {
+    title: 'How you could build it',
+    tips: [
+      'Logic: one mid-range FPGA. DSP slices become the FMA lanes (4 here), and block RAM holds the 8 KB register file, 8 KB of shared memory and a 16 KB cache.',
+      'Memory: one 16-bit SDR SDRAM chip at 100 MHz, about 200 MB/s. A burst is 16 bytes, which sets the coalescing granularity.',
+      'Control: one round-robin scheduler and a reconvergence stack are about the least logic that can run SIMT code with branches. A host microcontroller loads kernels and launches blocks.',
+      'Starting points: open designs such as Vortex (a RISC-V GPGPU) and tiny-gpu show the same structure in RTL.',
+      'Tuning: 64-thread blocks, at most 32 registers per thread, and coalesce to 16-byte bursts. At 100 MHz, DRAM latency is only ~12 cycles, so a few warps hide it; bandwidth is the wall.',
+    ],
+  },
+  Future: {
+    title: 'What\'s new, and what it changes',
+    tips: [
+      'Lane compaction (new in the model): 32-thread warps run on 8-lane SIMDs, and a diverged path only spends passes on its active lanes. Divergence leaves lanes idle but stops wasting time. See the Lane compaction experiment.',
+      '3D-stacked DRAM on the logic die: 4× the bandwidth per SM of the Hopper-like preset, at lower latency. Streaming kernels scale with it; you still need enough warps in flight to cover the latency.',
+      'A 1 MB register file and 128 warp slots per SM: register pressure rarely limits occupancy, so heavier per-thread state is affordable.',
+      'Fast matrix units plus TMA: once math is cheap, data movement dominates GEMM. Keep tiles resident in the 512 KB shared memory and overlap copies with math.',
+      'Still not modeled: dynamic register allocation, chiplets, and cluster-wide shared memory. The How it works tab sketches where each would plug in.',
+    ],
+  },
 };
 
 /** Resolve one step for the worker. */

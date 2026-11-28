@@ -33,7 +33,7 @@ export interface SMProps extends Kids {
   aluLatency?: number; sfuLatency?: number;
 }
 export interface WarpSchedulersProps { count?: number; policy?: SchedulerPolicyId }
-export interface DivergenceProps { model: DivergenceModelId }
+export interface DivergenceProps { model: DivergenceModelId; compaction?: boolean }
 export interface CoalescerProps { sectorBytes: number }
 export interface SharedMemoryProps { kb: number; banks?: number; latency?: number }
 export type L1Props = Partial<CacheConfig>;
@@ -85,7 +85,7 @@ export function describeGPU(el: ReactElement<GPUProps>): GPUConfig {
       each(c.props.children, (s) => {
         const sp = s.props;
         if (s.type === WarpSchedulers) { if (sp.count) cfg.sm.schedulers = sp.count; if (sp.policy) cfg.sm.policy = sp.policy; }
-        else if (s.type === Divergence) cfg.sm.divergence = sp.model;
+        else if (s.type === Divergence) { cfg.sm.divergence = sp.model; cfg.sm.compaction = !!sp.compaction; }
         else if (s.type === Coalescer) cfg.sm.sectorBytes = sp.sectorBytes;
         else if (s.type === SharedMemory) { cfg.sm.sharedMemKB = sp.kb; if (sp.banks) cfg.sm.sharedBanks = sp.banks; if (sp.latency) cfg.sm.sharedLatency = sp.latency; }
         else if (s.type === L1) cfg.sm.l1 = { ...DEFAULT_CONFIG.sm.l1!, ...defined(sp) };

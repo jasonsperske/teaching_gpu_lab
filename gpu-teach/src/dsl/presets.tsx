@@ -270,4 +270,59 @@ export const Adreno7xx = (
   </GPU>
 );
 
-export const PRESETS = { Classic, Volta, Ampere, Hopper, Wave64, Wave32, ArcAlchemist, ArcBattlemage, VideoCoreIV, VideoCoreVII, AppleM1, AppleM5, Adreno6xx, Adreno7xx };
+/*
+ * Two concept designs at the extremes. Neither is a real product.
+ */
+
+/**
+ * Minimal: about the smallest thing that still runs SIMT code, built from
+ * off-the-shelf parts. An FPGA provides the logic: a few DSP slices are the
+ * FMA lanes, and block RAM holds the register file, shared memory and a small
+ * cache. One 16-bit SDR SDRAM chip at 100 MHz is global memory (~2 bytes per
+ * cycle, 16-byte bursts). One round-robin scheduler and a reconvergence stack
+ * are the least control logic that still handles branches. Open designs such
+ * as Vortex (RISC-V GPGPU) and tiny-gpu show what this looks like in RTL.
+ * Because the clock is slow, a DRAM access is only ~12 cycles, so a handful
+ * of warps hides it; bandwidth is the wall.
+ */
+export const Minimal = (
+  <GPU name="Minimal FPGA GPU" era="Concept: off-the-shelf parts" sms={1} clockGHz={0.1}>
+    <SM warpSize={8} simdWidth={4} maxWarps={8} maxBlocks={2} registers={2048} sfuLatency={32}>
+      <WarpSchedulers count={1} policy="lrr" />
+      <Divergence model="simt-stack" />
+      <Coalescer sectorBytes={16} />
+      <SharedMemory kb={8} banks={4} latency={2} />
+    </SM>
+    <L2 kb={16} lineBytes={32} ways={2} latency={3} bytesPerCycle={8} />
+    <DRAM bytesPerCycle={2} latency={12} />
+  </GPU>
+);
+
+/**
+ * Future: a speculative design that pushes on today's limits.
+ *  - Lane compaction (new mechanism): warps are 32 wide but execute on
+ *    8-lane SIMDs, and a diverged path only spends passes on its active
+ *    lanes, so divergence stops wasting ALU time.
+ *  - 3D-stacked DRAM on the logic die: far more bandwidth per SM and lower
+ *    latency than HBM beside the die.
+ *  - 1 MB register file and 128 warp slots per SM, so register pressure
+ *    rarely limits occupancy.
+ *  - Large unified L1/shared memory, a big L2, fast matrix units and TMA.
+ */
+export const Future = (
+  <GPU name="Future concept" era="Concept: 2030s speculation" sms={4} clockGHz={2.0}>
+    <SM warpSize={32} simdWidth={8} maxWarps={128} maxBlocks={64} registers={262144}>
+      <WarpSchedulers count={16} policy="gto" />
+      <Divergence model="its" compaction />
+      <Coalescer sectorBytes={32} />
+      <SharedMemory kb={512} banks={64} />
+      <L1 kb={256} ways={8} latency={20} />
+      <TensorCores mmaCycles={2} />
+      <AsyncCopy tma />
+    </SM>
+    <L2 kb={65536} latency={180} bytesPerCycle={512} />
+    <DRAM bytesPerCycle={256} latency={250} />
+  </GPU>
+);
+
+export const PRESETS = { Minimal, Classic, Volta, Ampere, Hopper, Wave64, Wave32, ArcAlchemist, ArcBattlemage, VideoCoreIV, VideoCoreVII, AppleM1, AppleM5, Adreno6xx, Adreno7xx, Future };

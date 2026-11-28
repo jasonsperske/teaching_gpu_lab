@@ -58,8 +58,9 @@ export function Architecture() {
       <ul>
         <li>Warp scheduling (round robin, greedy-then-oldest) across multiple schedulers per SM</li>
         <li>Divergence via SIMT reconvergence stack vs independent thread scheduling</li>
-        <li>Warp width (32/64) and SIMD width (multi-pass execution)</li>
-        <li>Coalescing into 32/64/128 B transactions; sectored set-associative L1 and L2</li>
+        <li>Warp width (8–64) and SIMD width (multi-pass execution)</li>
+        <li>Lane compaction (speculative, used by the Future concept): diverged paths only spend SIMD passes on active lanes</li>
+        <li>Coalescing into 16–128 B transactions; sectored set-associative L1 and L2</li>
         <li>Bandwidth-limited L2 and DRAM, which is where memory-bound behaviour comes from</li>
         <li>Shared-memory banks, broadcast, and multi-phase wide accesses</li>
         <li>Occupancy from registers, shared memory, warp and block slots</li>

@@ -7,11 +7,11 @@ import { cloneConfig } from './core/config';
 import type { Kernel } from './core/isa';
 import * as K from './core/kernels';
 import { describeGPU } from './dsl/components';
-import { Adreno7xx, Ampere, AppleM1, AppleM5, ArcAlchemist, ArcBattlemage, Classic, Hopper, VideoCoreVII, Volta, Wave32, Wave64 } from './dsl/presets';
+import { Adreno7xx, Ampere, AppleM1, AppleM5, ArcAlchemist, ArcBattlemage, Classic, Future, Hopper, Minimal, VideoCoreVII, Volta, Wave32, Wave64 } from './dsl/presets';
 import type { SimResult } from './core/gpu';
 
 export interface Run { label: string; gpu: GPUConfig; kernel: Kernel }
-export type Metric = 'cycles' | 'coalescingEfficiency' | 'simdEfficiency' | 'l1HitRate' | 'bankConflictCycles' | 'occupancy' | 'dramUtilization' | 'issueUtilization';
+export type Metric = 'cycles' | 'time' | 'coalescingEfficiency' | 'simdEfficiency' | 'l1HitRate' | 'bankConflictCycles' | 'occupancy' | 'dramUtilization' | 'issueUtilization';
 
 export interface Experiment {
   id: string;
@@ -226,6 +226,39 @@ export const EXPERIMENTS: Experiment[] = [
       { label: 'M5 · ALU FMAs', gpu: describeGPU(AppleM5), kernel: K.gemmTile('scalar') },
       { label: 'M5 · Neural Accelerator', gpu: describeGPU(AppleM5), kernel: K.gemmTile('tensor') },
     ],
+  },
+  {
+    id: 'extremes',
+    title: 'Two extremes: minimal vs future',
+    question: 'What separates a GPU you could build on a bench from a speculative 2030s design?',
+    explain: 'The same coalesced vectorAdd runs on three designs. Minimal is an FPGA with one 16-bit SDRAM chip: one SM, one scheduler, 8-thread warps, 100 MHz. Hopper-like is today\'s high end. Future is a concept with 3D-stacked DRAM, a 1 MB register file per SM and lane compaction. Clocks differ by 20×, so read wall time, not just cycles. A DRAM access is only about 12 cycles on Minimal because its clock is slow, so 8 warps are plenty to hide it.',
+    takeaway: 'On a streaming kernel, wall time tracks memory bandwidth (bytes per cycle × clock) almost exactly, and all three designs keep their DRAM busy. Minimal is about 500× slower than Hopper-like, close to the ratio of their bandwidths. More compute wouldn\'t help either of them here; more bandwidth would.',
+    metrics: ['time', 'cycles', 'dramUtilization', 'occupancy'],
+    runs: () => {
+      const k = K.vectorAdd(1, { regs: 16, blockDim: 64 });
+      return [
+        { label: 'Minimal FPGA GPU', gpu: describeGPU(Minimal), kernel: k },
+        { label: 'Hopper-like', gpu: describeGPU(Hopper), kernel: k },
+        { label: 'Future concept', gpu: describeGPU(Future), kernel: k },
+      ];
+    },
+  },
+  {
+    id: 'compaction',
+    title: 'Future idea: lane compaction',
+    question: 'What if divergence stopped wasting ALU time?',
+    explain: 'The Future concept runs 32-thread warps on 8-lane SIMDs, so a full warp takes 4 passes. Today, a diverged path still takes all 4 passes with half its lanes masked off. With lane compaction, a research idea from work on intra-warp compaction, a path only spends passes on its active lanes: 16 active lanes take 2 passes. This kernel does enough math on each side of a lane-divergent branch for the ALUs to matter.',
+    takeaway: 'Half the lanes are still idle (active lanes stay near 50%), but idle lanes no longer cost passes, so the same diverged code runs much faster. Compaction needs the SIMD to be narrower than the warp; on a 32-wide SIMD with 32-thread warps there\'s nothing to compact.',
+    metrics: ['cycles', 'simdEfficiency', 'issueUtilization'],
+    runs: () => {
+      const on = tweak(describeGPU(Future), 'Future · compaction', () => {});
+      const off = tweak(on, 'Future · no compaction', (c) => { c.sm.compaction = false; });
+      const k = { ...K.divergentBranch('lane', { math: 12 }), name: 'lane-divergent, math-heavy' };
+      return [
+        { label: 'diverged · no compaction', gpu: off, kernel: k },
+        { label: 'diverged · lane compaction', gpu: on, kernel: k },
+      ];
+    },
   },
 ];
 

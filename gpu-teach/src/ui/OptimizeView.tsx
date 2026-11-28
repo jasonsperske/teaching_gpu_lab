@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { describeGPU } from '../dsl/components';
 import { PRESETS } from '../dsl/presets';
 import {
-  designNumbers, PRESET_NAMES, vendorOf, VENDOR_LABEL, VENDOR_TIPS, WORKLOADS, type PresetName, type Vendor,
+  designNumbers, PRESET_NAMES, PRESET_TIPS, vendorOf, VENDOR_LABEL, VENDOR_TIPS, WORKLOADS, type PresetName, type Vendor,
 } from '../optimize';
 import { cancel, runSim } from './simClient';
 import { MetricTable, StallBars, TimeBars, type Slot } from './Results';
 
-const VENDORS: Vendor[] = ['nvidia', 'amd', 'intel', 'apple', 'qualcomm', 'broadcom'];
+const VENDORS: Vendor[] = ['nvidia', 'amd', 'intel', 'apple', 'qualcomm', 'broadcom', 'concept'];
 
 /**
  * Optimize: pick a GPU and a workload, and see an optimization ladder sized
@@ -22,6 +22,7 @@ export function OptimizeView() {
   const labels = steps.map((s, i) => `${i + 1}. ${s.label}`);
   const notes = workload.notes?.(cfg) ?? [];
   const vendor = vendorOf(preset);
+  const tips = PRESET_TIPS[preset] ?? { title: `${VENDOR_LABEL[vendor]} tips for real code`, tips: VENDOR_TIPS[vendor] };
   const [results, setResults] = useState<Slot[]>([]);
 
   useEffect(() => {
@@ -70,8 +71,8 @@ export function OptimizeView() {
           </div>
         </div>
         <div>
-          <div className="section-label">{VENDOR_LABEL[vendor]} tips for real code</div>
-          <ul className="opt-tips">{VENDOR_TIPS[vendor].map((t) => <li key={t}>{t}</li>)}</ul>
+          <div className="section-label">{tips.title}</div>
+          <ul className="opt-tips">{tips.tips.map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
       </div>
 

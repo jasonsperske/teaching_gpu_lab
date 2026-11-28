@@ -7,7 +7,7 @@ export function toJSX(c: GPUConfig): string {
     `<GPU name="${c.name}" sms={${c.smCount}} clockGHz={${c.clockGHz}}>`,
     `  <SM warpSize={${sm.warpSize}} simdWidth={${sm.simdWidth}} maxWarps={${sm.maxWarps}} maxBlocks={${sm.maxBlocks}} registers={${sm.registers}}>`,
     `    <WarpSchedulers count={${sm.schedulers}} policy="${sm.policy}" />`,
-    `    <Divergence model="${sm.divergence}" />`,
+    `    <Divergence model="${sm.divergence}"${sm.compaction ? ' compaction' : ''} />`,
     `    <Coalescer sectorBytes={${sm.sectorBytes}} />`,
     `    <SharedMemory kb={${sm.sharedMemKB}} banks={${sm.sharedBanks}} />`,
   ];

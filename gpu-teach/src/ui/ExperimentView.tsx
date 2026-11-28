@@ -27,7 +27,7 @@ export function ExperimentView({ exp }: { exp: Experiment }) {
       <h2>{exp.title}</h2>
       <p className="question">{exp.question}</p>
       <p>{exp.explain}</p>
-      <TimeBars labels={labels} results={results} />
+      <TimeBars labels={labels} results={results} by={exp.metrics[0] === 'time' ? 'time' : 'cycles'} />
       <MetricTable labels={labels} results={results} metrics={exp.metrics} />
       {done && <div className="takeaway"><strong>Takeaway.</strong> {exp.takeaway}</div>}
       <StallBars labels={labels} results={results} />

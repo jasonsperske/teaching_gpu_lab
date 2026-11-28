@@ -9,6 +9,7 @@ const kcyc = (n: number) => (n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 
 
 export const METRIC_LABEL: Record<Metric, string> = {
   cycles: 'Cycles',
+  time: 'Wall time',
   coalescingEfficiency: 'Bytes used / moved',
   simdEfficiency: 'Active lanes',
   l1HitRate: 'L1 hit rate',
@@ -21,6 +22,7 @@ export const METRIC_LABEL: Record<Metric, string> = {
 export function formatMetric(m: Metric, r: SimResult): string {
   switch (m) {
     case 'cycles': return kcyc(r.cycles);
+    case 'time': return r.microseconds >= 1000 ? `${(r.microseconds / 1000).toFixed(1)} ms` : `${r.microseconds.toFixed(1)} µs`;
     case 'coalescingEfficiency': return pct(r.coalescingEfficiency);
     case 'simdEfficiency': return pct(r.simdEfficiency);
     case 'l1HitRate': return pct(r.l1HitRate);
@@ -41,10 +43,12 @@ export const STALL_LABEL: Record<StallReason | 'issued', string> = {
   idle: 'no warps',
 };
 
-export function TimeBars({ labels, results }: { labels: string[]; results: Slot[] }) {
+/** Bars compare cycles by default, or wall time (`by="time"`) when clocks differ. */
+export function TimeBars({ labels, results, by = 'cycles' }: { labels: string[]; results: Slot[]; by?: 'cycles' | 'time' }) {
+  const val = (r: SimResult) => (by === 'time' ? r.microseconds : r.cycles);
   const ok = results.filter((r): r is SimResult => !!r && !(r instanceof Error));
-  const max = Math.max(1, ...ok.map((r) => r.cycles));
-  const base = results[0] && !(results[0] instanceof Error) ? (results[0] as SimResult).cycles : null;
+  const max = Math.max(Number.MIN_VALUE, ...ok.map(val));
+  const base = results[0] && !(results[0] instanceof Error) ? val(results[0] as SimResult) : null;
   return (
     <div className="bars">
       {labels.map((l, i) => {
@@ -57,10 +61,10 @@ export function TimeBars({ labels, results }: { labels: string[]; results: Slot[
               {r instanceof Error && <div className="bar-error">{r.message}</div>}
               {r && !(r instanceof Error) && (
                 <>
-                  <div className="bar-fill" style={{ width: `${Math.max(1.5, (r.cycles / max) * 100)}%` }} />
+                  <div className="bar-fill" style={{ width: `${Math.max(1.5, (val(r) / max) * 100)}%` }} />
                   <span className="bar-value">
-                    {kcyc(r.cycles)} cyc
-                    {base && i > 0 && <em> · {base / r.cycles >= 1 ? `${(base / r.cycles).toFixed(1)}× faster` : `${(r.cycles / base).toFixed(1)}× slower`}</em>}
+                    {by === 'time' ? formatMetric('time', r) : `${kcyc(r.cycles)} cyc`}
+                    {base && i > 0 && <em> · {base / val(r) >= 1 ? `${(base / val(r)).toFixed(1)}× faster` : `${(val(r) / base).toFixed(1)}× slower`}</em>}
                   </span>
                 </>
               )}

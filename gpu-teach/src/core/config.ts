@@ -31,6 +31,12 @@ export interface SMConfig {
   schedulers: number;
   policy: SchedulerPolicyId;
   divergence: DivergenceModelId;
+  /**
+   * Lane compaction (a research idea, not in shipping GPUs): a diverged path
+   * takes ceil(activeLanes / simdWidth) passes instead of warpSize / simdWidth,
+   * so idle lanes stop costing time. Only matters when simdWidth < warpSize.
+   */
+  compaction: boolean;
   sharedMemKB: number;
   sharedBanks: number;
   sharedLatency: number;
@@ -66,6 +72,7 @@ export const DEFAULT_CONFIG: GPUConfig = {
     schedulers: 4,
     policy: 'gto',
     divergence: 'simt-stack',
+    compaction: false,
     sharedMemKB: 48,
     sharedBanks: 32,
     sharedLatency: 24,
