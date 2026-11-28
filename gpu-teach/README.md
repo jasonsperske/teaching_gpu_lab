@@ -1,0 +1,89 @@
+# GPU Teaching Lab
+
+A cycle-level GPU timing model. Hardware is described in **JSX**, kernels and core logic are plain **TypeScript**, and every design choice is a small swappable object, so you can compare generations side by side.
+
+```bash
+npm install
+npm run dev      # interactive lab
+npm run smoke    # run every experiment in Node and print a table
+npm run build    # single-file dist/index.html (deployable to any static host)
+```
+
+## Layout
+
+```
+src/core/            ← the simulator (no React)
+  isa.ts             tiny ISA + compile(): structured if/loop → flat program with reconvergence pcs
+  ops.ts             the opcode table: one OpcodeDef per instruction with ALL its timing logic
+  config.ts          GPUConfig: every knob, as plain data
+  divergence.ts      SIMT stack vs independent thread scheduling (one method differs)
+  scheduler.ts       loose round robin vs greedy-then-oldest
+  memory.ts          coalescing, sectored LRU caches, bank conflicts, bandwidth channels
+  occupancy.ts       registers / smem / warp / block limits
+  sm.ts              per-cycle issue logic, scoreboard, functional units, stall accounting
+  gpu.ts             block dispatch, main loop, fast-forward, results
+  kernels.ts         kernels that each isolate one idea
+src/dsl/
+  components.tsx     <GPU> <SM> <WarpSchedulers> <Divergence> <Coalescer> <SharedMemory>
+                     <L1> <TensorCores> <AsyncCopy> <L2> <DRAM>, plus describeGPU()
+  presets.tsx        Classic (Fermi-era), Volta-, Ampere-, Hopper-like, Wave64, Wave32
+src/experiments.tsx  curated A/B comparisons
+src/ui/              lab UI; simulations run in a Web Worker
+```
+
+## Defining hardware
+
+```tsx
+const MyGPU = (
+  <GPU name="My GPU" sms={4}>
+    <SM maxWarps={64} registers={65536}>
+      <WarpSchedulers count={4} policy="gto" />
+      <Divergence model="its" />
+      <Coalescer sectorBytes={32} />
+      <SharedMemory kb={228} />
+      <L1 kb={64} />
+      <TensorCores mmaCycles={4} />
+      <AsyncCopy tma />
+    </SM>
+    <L2 kb={8192} />
+    <DRAM bytesPerCycle={64} />
+  </GPU>
+);
+
+simulate(describeGPU(MyGPU), gemmTile('tensor+tma'));
+```
+
+Leave a component out and the hardware doesn't have it. Rendering `<GPU>` draws an architecture card.
+
+## Op codes
+
+Every instruction is one entry in `src/core/ops.ts`:
+
+```ts
+export const FMA: OpcodeDef<'fma'> = {
+  op: 'fma', group: 'Arithmetic', unit: 'alu',
+  execute(s, env) {
+    env.occupy('alu', env.passes);
+    env.setReg(s.dst, env.cycle + env.cfg.sm.aluLatency + env.passes - 1, false);
+  },
+};
+```
+
+The SM checks the scoreboard and the unit, then calls `execute`, which only touches the machine through `OpEnv`. Code between `// #region` markers (in ops, sm, memory, divergence, isa) is bundled with `?raw` and shown verbatim in the lab's **Op codes** tab. That tab also runs a one-warp probe kernel per opcode through `simulate(..., { trace })` and draws the per-instruction trace. Probes and patterns live in `src/opcodeDocs.ts`.
+
+To add an opcode: add a `Stmt` variant in `isa.ts`, an `OpcodeDef` in `ops.ts` wrapped in a region, and an entry in `opcodeDocs.ts`.
+
+## Adding a design alternative
+
+- **New scheduling policy:** add an object with `order(warps, last)` to `scheduler.ts` (for example two-level or cache-conscious scheduling).
+- **New divergence scheme:** add an object with `issuable(paths)` to `divergence.ts`.
+- **New instruction / unit:** see *Op codes* above.
+- **New experiment:** append to `EXPERIMENTS`. Change one variable per comparison.
+
+## What the model leaves out
+
+It doesn't compute data values, and it uses one scoreboard per path, no instruction cache, no write-back L2, no DRAM row buffers, and no NoC. Preset numbers are illustrative, not from datasheets. The **How it works** tab lists leading-edge features (clusters/DSMEM, warp specialization, tensor memory, FP4, dual issue, dynamic caching, chiplets) and where each one would plug in.
+
+## License
+
+MIT, see [../LICENSE](../LICENSE).
