@@ -17,7 +17,12 @@ import type { Metric } from './experiments';
 export type PresetName = keyof typeof PRESETS;
 export const PRESET_NAMES = Object.keys(PRESETS) as PresetName[];
 
-export interface Step { label: string; change: string; kernel: Kernel }
+/** `id` names the kind of step, so code examples can be looked up for it. */
+export type StepId =
+  | 'aos' | 'soa' | 'lane' | 'per32' | 'perwarp' | 'tile' | 'tile-pad'
+  | 'regs-base' | 'regs-trim' | 'gemm-scalar' | 'gemm-mma' | 'gemm-async' | 'gemm-tma';
+
+export interface Step { id: StepId; label: string; change: string; kernel: Kernel }
 
 export interface Workload {
   id: string;
@@ -79,12 +84,12 @@ export const WORKLOADS: Workload[] = [
       const s = cfg.sm.sectorBytes, w = cfg.sm.warpSize;
       const steps: Step[] = [
         {
-          label: 'Baseline: array of structs',
+          id: 'aos', label: 'Baseline: array of structs',
           change: `Each element is a 16-byte struct and each thread reads one 4-byte field, so neighbouring threads are 16 bytes apart. Only a quarter of every ${s}-byte transaction is data the warp asked for.`,
           kernel: K.vectorAdd(4, { regs: r0, blockDim: b }),
         },
         {
-          label: 'Struct of arrays (coalesced)',
+          id: 'soa', label: 'Struct of arrays (coalesced)',
           change: `Store each field in its own array. A warp's ${w} threads now read ${w * 4} contiguous bytes, which fills ${Math.max(1, (w * 4) / s) === 1 ? 'one' : Math.max(1, (w * 4) / s)} transaction${(w * 4) / s > 1 ? 's' : ''} of ${s} bytes with nothing wasted.`,
           kernel: K.vectorAdd(1, { regs: r0, blockDim: b }),
         },
@@ -104,17 +109,17 @@ export const WORKLOADS: Workload[] = [
     steps: (cfg) => {
       const b = fitBlock(cfg), r = baselineRegs(cfg, b, 32), w = cfg.sm.warpSize;
       const steps: Step[] = [{
-        label: 'Baseline: lanes disagree',
+        id: 'lane', label: 'Baseline: lanes disagree',
         change: 'Even and odd threads take different paths, so every warp diverges and runs both sides.',
         kernel: K.divergentBranch('lane', { regs: r, blockDim: b }),
       }];
       if (w > 32) steps.push({
-        label: 'Uniform per 32 threads',
+        id: 'per32', label: 'Uniform per 32 threads',
         change: `The habit from NVIDIA code: arrange the work so each group of 32 threads agrees. A warp here is ${w} threads, so every warp still holds both sides and still diverges.`,
         kernel: { ...K.divergentBranch('warp', { regs: r, blockDim: b, warpSizeHint: 32 }), name: 'uniform per 32' },
       });
       steps.push({
-        label: `Uniform per warp (${w} threads)`,
+        id: 'perwarp', label: `Uniform per warp (${w} threads)`,
         change: `Group the work so all ${w} threads of a warp take the same side, for example by sorting or binning items by which path they need before launching. Each warp then runs only one side with every lane busy.`,
         kernel: { ...K.divergentBranch('warp', { regs: r, blockDim: b, warpSizeHint: w }), name: `uniform per ${w}` },
       });
@@ -135,12 +140,12 @@ export const WORKLOADS: Workload[] = [
       const b = fitBlock(cfg), r = baselineRegs(cfg, b, 32), nb = cfg.sm.sharedBanks;
       return [
         {
-          label: 'Baseline: tile[32][32]',
+          id: 'tile', label: 'Baseline: tile[32][32]',
           change: `Down a column, consecutive elements are 32 words apart. With ${nb} banks of 4 bytes, 32 is a multiple of ${nb}, so the whole column lands in one bank and its reads take turns.`,
           kernel: K.sharedTranspose(0, { regs: r, blockDim: b }),
         },
         {
-          label: 'Pad: tile[32][33]',
+          id: 'tile-pad', label: 'Pad: tile[32][33]',
           change: `One unused column makes the row length 33 words. Each row now starts one bank later, so a column is spread over all ${nb} banks. It costs 128 bytes of shared memory per tile.`,
           kernel: K.sharedTranspose(1, { regs: r, blockDim: b }),
         },
@@ -157,14 +162,14 @@ export const WORKLOADS: Workload[] = [
       const b = fitBlock(cfg, 128), rf = fullOccupancyRegs(cfg);
       let r = baselineRegs(cfg, b, 128);
       const steps: Step[] = [{
-        label: `Baseline: ${r} registers/thread`,
+        id: 'regs-base', label: `Baseline: ${r} registers/thread`,
         change: 'A register-hungry kernel, e.g. lots of unrolled loop state kept live.',
         kernel: K.latencyBound(r, { blockDim: b }),
       }];
       while (r / 2 >= rf && r / 2 >= 8) {
         r /= 2;
         steps.push({
-          label: `${r} registers/thread`,
+          id: 'regs-trim', label: `${r} registers/thread`,
           change: r === rf
             ? `At ${r} registers per thread every warp slot can be filled, so this is as far as trimming goes. Any gain left depends on whether DRAM is already saturated.`
             : 'Halving registers per thread roughly doubles the warps that fit. In real code: reuse temporaries, unroll less, or cap registers with a compiler flag. Once DRAM bandwidth is saturated, more warps stop helping.',
@@ -187,22 +192,22 @@ export const WORKLOADS: Workload[] = [
     metrics: ['cycles', 'issueUtilization', 'dramUtilization'],
     steps: (cfg) => {
       const steps: Step[] = [{
-        label: 'Baseline: scalar FMAs',
+        id: 'gemm-scalar', label: 'Baseline: scalar FMAs',
         change: 'Every multiply-add is its own instruction: 128 FMAs per thread per tile step. Issue slots, not memory, are the limit.',
         kernel: K.gemmTile('scalar'),
       }];
       if (cfg.sm.tensor) steps.push({
-        label: 'Matrix unit',
+        id: 'gemm-mma', label: 'Matrix unit',
         change: 'The same math as two warp-wide matrix instructions (tensor cores, XMX or Neural Accelerators, depending on vendor). Issue pressure collapses, so memory waits become the limit.',
         kernel: K.gemmTile('tensor'),
       });
       if (cfg.sm.tensor && cfg.sm.asyncCopy) steps.push({
-        label: '+ async copy, double-buffered',
+        id: 'gemm-async', label: '+ async copy, double-buffered',
         change: 'Copy the next tile into shared memory while the current one is multiplied, without staging through registers.',
         kernel: K.gemmTile('tensor+cp.async'),
       });
       if (cfg.sm.tensor && cfg.sm.tma) steps.push({
-        label: '+ TMA bulk copy',
+        id: 'gemm-tma', label: '+ TMA bulk copy',
         change: 'One thread describes a whole tile and a copy engine moves it, instead of every thread computing addresses.',
         kernel: K.gemmTile('tensor+tma'),
       });

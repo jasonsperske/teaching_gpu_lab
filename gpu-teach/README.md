@@ -35,6 +35,7 @@ src/dsl/
                      Concepts: Minimal FPGA GPU, Future concept (with lane compaction)
 src/experiments.tsx  curated A/B comparisons
 src/optimize.ts      per-GPU optimization ladders, design numbers and vendor tips (Optimize tab)
+src/codeExamples.ts  each ladder step in OpenCL C, CUDA C++, Numba/Triton and rust-gpu
 src/ui/              lab UI; simulations run in a Web Worker
 ```
 
@@ -109,7 +110,7 @@ To add an opcode: add a `Stmt` variant in `isa.ts`, an `OpcodeDef` in `ops.ts` w
 - **New divergence scheme:** add an object with `issuable(paths)` to `divergence.ts`.
 - **New instruction / unit:** see *Op codes* above.
 - **New experiment:** append to `EXPERIMENTS`. Change one variable per comparison.
-- **New optimization workload:** append to `WORKLOADS` in `src/optimize.ts`. `steps(cfg)` returns a baseline and then one fix per step, sized from the GPU's config.
+- **New optimization workload:** append to `WORKLOADS` in `src/optimize.ts`. `steps(cfg)` returns a baseline and then one fix per step, sized from the GPU's config. Give each step a `StepId` and add its snippets to `CODE` in `src/codeExamples.ts`; TypeScript requires all four languages for every step.
 
 ## What the model leaves out
 

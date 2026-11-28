@@ -4,8 +4,27 @@ import { PRESETS } from '../dsl/presets';
 import {
   designNumbers, PRESET_NAMES, PRESET_TIPS, vendorOf, VENDOR_LABEL, VENDOR_TIPS, WORKLOADS, type PresetName, type Vendor,
 } from '../optimize';
+import { CODE, LANGS, type CodeCtx, type Lang } from '../codeExamples';
+import type { GPUConfig } from '../core/config';
+import type { Step } from '../optimize';
 import { cancel, runSim } from './simClient';
 import { MetricTable, StallBars, TimeBars, type Slot } from './Results';
+
+const LANG_KEY = 'gpu-lab:code-lang';
+function loadLang(): Lang {
+  try { const v = localStorage.getItem(LANG_KEY); if (v && LANGS.some((l) => l.id === v)) return v as Lang; } catch { /* storage unavailable */ }
+  return 'cpp';
+}
+function saveLang(l: Lang) { try { localStorage.setItem(LANG_KEY, l); } catch { /* storage unavailable */ } }
+
+/** Values a step's code snippet needs, taken from the step's kernel and the GPU. */
+function codeCtx(cfg: GPUConfig, step: Step): CodeCtx {
+  const { warpSize, registers, maxWarps, maxBlocks } = cfg.sm;
+  const regs = step.kernel.regsPerThread, blockDim = step.kernel.blockDim;
+  const threads = Math.ceil(blockDim / warpSize) * warpSize;
+  const minBlocks = Math.max(1, Math.min(maxBlocks, Math.floor(registers / (regs * threads)), Math.floor((maxWarps * warpSize) / threads)));
+  return { gpu: cfg.name, warp: warpSize, regs, blockDim, minBlocks };
+}
 
 const VENDORS: Vendor[] = ['nvidia', 'amd', 'intel', 'apple', 'qualcomm', 'broadcom', 'concept'];
 
@@ -24,6 +43,9 @@ export function OptimizeView() {
   const vendor = vendorOf(preset);
   const tips = PRESET_TIPS[preset] ?? { title: `${VENDOR_LABEL[vendor]} tips for real code`, tips: VENDOR_TIPS[vendor] };
   const [results, setResults] = useState<Slot[]>([]);
+  const [lang, setLang] = useState<Lang>(loadLang);
+  const langInfo = LANGS.find((l) => l.id === lang)!;
+  const pickLang = (l: Lang) => { setLang(l); saveLang(l); };
 
   useEffect(() => {
     let alive = true;
@@ -87,8 +109,27 @@ export function OptimizeView() {
 
       <h3>{workload.title} on {cfg.name}</h3>
       <p>{workload.summary}</p>
+      <div className="opt-lang">
+        <span className="muted small">Code in</span>
+        <div className="seg" role="group" aria-label="Code language">
+          {LANGS.map((l) => (
+            <button key={l.id} className={l.id === lang ? 'on' : ''} aria-pressed={l.id === lang} onClick={() => pickLang(l.id)}>{l.label}</button>
+          ))}
+        </div>
+        <span className="muted small">{langInfo.dialect}. {langInfo.runsOn}</span>
+      </div>
       <ol className="opt-steps">
-        {steps.map((s) => <li key={s.label}><div><strong>{s.label}</strong>{s.change}</div></li>)}
+        {steps.map((s) => (
+          <li key={s.label}>
+            <div>
+              <strong>{s.label}</strong>{s.change}
+              <details className="opt-code">
+                <summary>{langInfo.label} code</summary>
+                <pre className="code">{CODE[s.id][lang](codeCtx(cfg, s))}</pre>
+              </details>
+            </div>
+          </li>
+        ))}
       </ol>
 
       <TimeBars labels={labels} results={results} />

@@ -17,7 +17,7 @@ Open the hosted version (see [Deploying to GitHub Pages](#deploying-to-github-pa
 | Tab | What it's for |
 | --- | --- |
 | **Experiments** | Curated A/B comparisons that each isolate one idea: memory coalescing, branch divergence, shared-memory bank conflicts, occupancy & latency hiding, warp scheduling & caches, tensor cores / cp.async / TMA, the same kernel on four generations, wave32 vs wave64, Intel sub-group widths, VideoCore's tiny register file, one kernel across six vendors, Apple vs Adreno warp width, Apple's Neural Accelerators, the minimal-vs-future extremes, and lane compaction. |
-| **Optimize** | Pick any GPU and a workload (streaming memory, branchy code, shared-memory tiles, latency hiding, matrix multiply). The lab builds an optimization ladder sized to that GPU, simulates each step, and lists the GPU's key numbers and vendor-specific tuning tips. |
+| **Optimize** | Pick any GPU and a workload (streaming memory, branchy code, shared-memory tiles, latency hiding, matrix multiply). The lab builds an optimization ladder sized to that GPU, simulates each step, and lists the GPU's key numbers and vendor-specific tuning tips. Every step shows what the code looks like in C (OpenCL C), C++ (CUDA), Python (Numba / Triton) and Rust (rust-gpu). |
 | **Playground** | Change the hardware knobs (schedulers, divergence model, caches, warp width, and more) and the kernel parameters yourself, then watch the results update. |
 | **Op codes** | Every instruction in the model's ISA, with its actual timing code and a per-instruction trace from a one-warp probe kernel. |
 | **How it works** | An architecture overview, what the model leaves out, and where leading-edge features (clusters/DSMEM, warp specialization, FP4, chiplets, …) would plug in. |

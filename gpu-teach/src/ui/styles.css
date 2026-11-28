@@ -156,3 +156,11 @@ ul { padding-left: 20px; }
 .opt-steps strong { display: block; }
 .opt-notes { margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--line); background: var(--bg); border-radius: 0 6px 6px 0; font-size: 13px; color: var(--muted); }
 .opt-notes p { margin: 0 0 6px; } .opt-notes p:last-child { margin: 0; }
+.opt-lang { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 14px 0 4px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; padding: 5px 12px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.opt-code { margin-top: 6px; }
+.opt-code summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+.opt-code pre.code { margin: 6px 0 0; font-size: 12px; }
