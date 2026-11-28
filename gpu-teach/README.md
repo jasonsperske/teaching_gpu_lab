@@ -33,6 +33,7 @@ src/dsl/
                      Apple: M1-, M5-like
                      Qualcomm: Adreno 6xx-, Adreno 7xx-like
 src/experiments.tsx  curated A/B comparisons
+src/optimize.ts      per-GPU optimization ladders, design numbers and vendor tips (Optimize tab)
 src/ui/              lab UI; simulations run in a Web Worker
 ```
 
@@ -100,6 +101,7 @@ To add an opcode: add a `Stmt` variant in `isa.ts`, an `OpcodeDef` in `ops.ts` w
 - **New divergence scheme:** add an object with `issuable(paths)` to `divergence.ts`.
 - **New instruction / unit:** see *Op codes* above.
 - **New experiment:** append to `EXPERIMENTS`. Change one variable per comparison.
+- **New optimization workload:** append to `WORKLOADS` in `src/optimize.ts`. `steps(cfg)` returns a baseline and then one fix per step, sized from the GPU's config.
 
 ## What the model leaves out
 

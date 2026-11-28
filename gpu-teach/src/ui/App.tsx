@@ -4,8 +4,9 @@ import { ExperimentView } from './ExperimentView';
 import { Playground } from './Playground';
 import { Architecture } from './Architecture';
 import { OpcodeExplorer } from './OpcodeExplorer';
+import { OptimizeView } from './OptimizeView';
 
-type View = 'exp' | 'play' | 'ops' | 'arch';
+type View = 'exp' | 'opt' | 'play' | 'ops' | 'arch';
 
 export function App() {
   const [view, setView] = useState<View>('exp');
@@ -19,6 +20,7 @@ export function App() {
         <p className="muted">A cycle-level GPU model you configure in JSX and program in TypeScript.</p>
         <nav className="tabs">
           {tab('exp', 'Experiments')}
+          {tab('opt', 'Optimize')}
           {tab('play', 'Playground')}
           {tab('ops', 'Op codes')}
           {tab('arch', 'How it works')}
@@ -35,6 +37,7 @@ export function App() {
       </header>
       <main>
         {view === 'exp' && <ExperimentView key={exp.id} exp={exp} />}
+        {view === 'opt' && <OptimizeView />}
         {view === 'play' && <Playground />}
         {view === 'ops' && <OpcodeExplorer />}
         {view === 'arch' && <Architecture />}

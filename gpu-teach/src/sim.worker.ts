@@ -3,10 +3,12 @@ import { simulate } from './core/gpu';
 import type { GPUConfig } from './core/config';
 import { EXPERIMENTS } from './experiments';
 import { KERNELS } from './kernelLibrary';
+import { optimizeRun, type PresetName } from './optimize';
 
 export type SimRequest =
   | { kind: 'experiment'; id: string; index: number }
-  | { kind: 'custom'; config: GPUConfig; kernel: string };
+  | { kind: 'custom'; config: GPUConfig; kernel: string }
+  | { kind: 'optimize'; preset: PresetName; workload: string; index: number };
 
 self.onmessage = (e: MessageEvent<{ id: number; req: SimRequest }>) => {
   const { id, req } = e.data;
@@ -14,6 +16,9 @@ self.onmessage = (e: MessageEvent<{ id: number; req: SimRequest }>) => {
     let result;
     if (req.kind === 'experiment') {
       const run = EXPERIMENTS.find((x) => x.id === req.id)!.runs()[req.index];
+      result = simulate(run.gpu, run.kernel);
+    } else if (req.kind === 'optimize') {
+      const run = optimizeRun(req.preset, req.workload, req.index);
       result = simulate(run.gpu, run.kernel);
     } else {
       result = simulate(req.config, KERNELS.find((k) => k.id === req.kernel)!.make());

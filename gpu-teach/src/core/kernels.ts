@@ -11,8 +11,8 @@ const MB = 1 << 20;
 const A = 0 * 64 * MB, B = 1 * 64 * MB, C = 2 * 64 * MB;
 
 /** Streaming c[i] = a[i] + b[i], with an optional stride between threads. */
-export function vectorAdd(stride = 1, opts: { blocks?: number; regs?: number } = {}): Kernel {
-  const blocks = opts.blocks ?? 64, blockDim = 256, n = blocks * blockDim;
+export function vectorAdd(stride = 1, opts: { blocks?: number; regs?: number; blockDim?: number } = {}): Kernel {
+  const blockDim = opts.blockDim ?? 256, blocks = opts.blocks ?? (64 * 256) / blockDim, n = blocks * blockDim;
   const idx = (t: { gtid: number; i: number }) => ((t.gtid + t.i * n) * stride) * 4;
   return {
     name: stride === 1 ? 'vectorAdd (coalesced)' : `vectorAdd (stride ${stride})`,
@@ -32,8 +32,8 @@ export function vectorAdd(stride = 1, opts: { blocks?: number; regs?: number } =
  *  - 'warp':  the condition is the same for every lane in a warp
  *  - 'lane':  even and odd lanes disagree → every warp diverges
  */
-export function divergentBranch(kind: 'none' | 'warp' | 'lane', opts: { regs?: number; warpSizeHint?: number } = {}): Kernel {
-  const blockDim = 256, blocks = 48;
+export function divergentBranch(kind: 'none' | 'warp' | 'lane', opts: { regs?: number; warpSizeHint?: number; blockDim?: number } = {}): Kernel {
+  const blockDim = opts.blockDim ?? 256, blocks = (48 * 256) / blockDim;
   const side = (base: number, op: 'fma' | 'sfu'): Stmt[] => [
     I.ld('x', (t) => base + (t.gtid + t.i * blocks * blockDim) * 4),
     I[op]('y', 'x'), I[op]('y', 'y'), I[op]('y', 'y'),
@@ -62,19 +62,23 @@ export function branchEvery32(): Kernel {
 /**
  * Matrix transpose through shared memory. Write a 32×32 tile by rows, read it
  * by columns. Without padding, a column lives in ONE bank → 32-way conflict.
+ * Thread tid owns column tid % 32 of rows tid / 32 + rows·i, so the access
+ * pattern is the same whatever the warp width.
  */
-export function sharedTranspose(pad: 0 | 1): Kernel {
+export function sharedTranspose(pad: 0 | 1, opts: { regs?: number; blockDim?: number } = {}): Kernel {
   const W = 32 + pad;
-  const blockDim = 256, blocks = 64;
+  const blockDim = opts.blockDim ?? 256, blocks = (64 * 256) / blockDim;
+  const rows = blockDim / 32, passes = 32 / rows;
+  const row = (t: { tid: number; i: number }) => Math.floor(t.tid / 32) + rows * t.i;
   return {
     name: pad ? 'transpose (padded tile)' : 'transpose (unpadded tile)',
-    gridDim: blocks, blockDim, regsPerThread: 32, smemPerBlock: 32 * W * 4,
+    gridDim: blocks, blockDim, regsPerThread: opts.regs ?? 32, smemPerBlock: 32 * W * 4,
     body: [
       I.ld('v', (t) => A + t.gtid * 4),
-      I.loop(4, [
-        I.sts((t) => ((t.warp + 8 * t.i) * W + t.lane) * 4, ['v']),
+      I.loop(passes, [
+        I.sts((t) => (row(t) * W + (t.tid % 32)) * 4, ['v']),
         I.bar(),
-        I.lds('w', (t) => (t.lane * W + t.warp + 8 * t.i) * 4),
+        I.lds('w', (t) => ((t.tid % 32) * W + row(t)) * 4),
         I.alu('v', 'v', 'w'),
         I.bar(),
       ]),
@@ -84,8 +88,8 @@ export function sharedTranspose(pad: 0 | 1): Kernel {
 }
 
 /** A memory-latency-bound kernel whose register use you control. */
-export function latencyBound(regsPerThread: number): Kernel {
-  const blockDim = 128, blocks = 96;
+export function latencyBound(regsPerThread: number, opts: { blockDim?: number } = {}): Kernel {
+  const blockDim = opts.blockDim ?? 128, blocks = (96 * 128) / blockDim;
   return {
     name: `${regsPerThread} regs/thread`,
     gridDim: blocks, blockDim, regsPerThread, smemPerBlock: 0,

@@ -1,5 +1,8 @@
 import { EXPERIMENTS } from '../src/experiments';
 import { simulate } from '../src/core/gpu';
+import { describeGPU } from '../src/dsl/components';
+import { PRESETS } from '../src/dsl/presets';
+import { PRESET_NAMES, WORKLOADS } from '../src/optimize';
 
 for (const e of EXPERIMENTS) {
   console.log(`\n== ${e.title}`);
@@ -18,3 +21,12 @@ for (const e of EXPERIMENTS) {
     } catch (err) { console.log(r.label.padEnd(30), 'ERR', (err as Error).message); }
   }
 }
+
+// Optimize tab: every ladder must build for every preset (simulating them all is slow).
+let ladders = 0;
+for (const p of PRESET_NAMES) for (const w of WORKLOADS) {
+  const cfg = describeGPU(PRESETS[p]);
+  if (!w.steps(cfg).length) throw new Error(`empty ladder: ${p} / ${w.id}`);
+  w.notes?.(cfg); ladders++;
+}
+console.log(`\n== Optimize: ${ladders} ladders built`);
