@@ -7,7 +7,7 @@ import { cloneConfig } from './core/config';
 import type { Kernel } from './core/isa';
 import * as K from './core/kernels';
 import { describeGPU } from './dsl/components';
-import { Ampere, ArcAlchemist, ArcBattlemage, Classic, Hopper, VideoCoreVII, Volta, Wave32, Wave64 } from './dsl/presets';
+import { Adreno7xx, Ampere, AppleM1, AppleM5, ArcAlchemist, ArcBattlemage, Classic, Hopper, VideoCoreVII, Volta, Wave32, Wave64 } from './dsl/presets';
 import type { SimResult } from './core/gpu';
 
 export interface Run { label: string; gpu: GPUConfig; kernel: Kernel }
@@ -181,10 +181,10 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: 'vendors',
-    title: 'One kernel, four vendors',
-    question: 'How do NVIDIA, AMD, Intel and Broadcom designs compare on the same simple kernel?',
-    explain: 'A coalesced vectorAdd, sized to 16 registers per thread so it fits everywhere, runs on a Hopper-like SM (32-wide warps), an RDNA-style CU (wave32), an Arc Battlemage Xe-core (16-wide sub-groups) and a VideoCore VII slice (16-wide on a 4-lane ALU). Clock speeds differ (VideoCore runs at about a third of the others), so compare where the time goes, not only the cycle count.',
-    takeaway: 'All four are bandwidth-bound on this kernel. The big designs keep DRAM busy with many warps in flight. VideoCore has few lanes and few threads, but its memory is just as slow, so it hits the same limit with far less compute behind it.',
+    title: 'One kernel, six vendors',
+    question: 'How do NVIDIA, AMD, Intel, Apple, Qualcomm and Broadcom designs compare on the same simple kernel?',
+    explain: 'A coalesced vectorAdd, sized to 16 registers per thread so it fits everywhere, runs on a Hopper-like SM (32-wide warps), an RDNA-style CU (wave32), an Arc Battlemage Xe-core (16-wide sub-groups), an Apple M5 GPU core (32-wide SIMD-groups), an Adreno 7xx shader processor (wave64) and a VideoCore VII slice (16-wide on a 4-lane ALU). Clock speeds differ a lot (the phone and Pi GPUs run at well under 1 GHz), so compare where the time goes, not only the cycle count.',
+    takeaway: 'All six are bandwidth-bound on this kernel. The big designs keep DRAM busy with many warps in flight. The mobile and embedded designs have far less compute, but their memory is just as slow, so they hit the same limit.',
     metrics: ['cycles', 'dramUtilization', 'occupancy', 'issueUtilization'],
     runs: () => {
       const k = K.vectorAdd(1, { regs: 16 });
@@ -192,9 +192,40 @@ export const EXPERIMENTS: Experiment[] = [
         { label: 'NVIDIA · Hopper-like', gpu: describeGPU(Hopper), kernel: k },
         { label: 'AMD · Wave32', gpu: describeGPU(Wave32), kernel: k },
         { label: 'Intel · Arc Battlemage-like', gpu: describeGPU(ArcBattlemage), kernel: k },
+        { label: 'Apple · M5-like', gpu: describeGPU(AppleM5), kernel: k },
+        { label: 'Qualcomm · Adreno 7xx-like', gpu: describeGPU(Adreno7xx), kernel: k },
         { label: 'Broadcom · VideoCore VII-like', gpu: describeGPU(VideoCoreVII), kernel: k },
       ];
     },
+  },
+  {
+    id: 'mobile-width',
+    title: 'Mobile warp width: Apple vs Adreno',
+    question: 'Will code tuned on an iPhone diverge on an Android phone?',
+    explain: 'Apple GPUs run 32-thread SIMD-groups and Adreno runs 64-thread waves. A branch whose condition flips every 32 threads is uniform on Apple but splits every Adreno wave in half. Make the condition flip every 64 threads instead and it is uniform on both.',
+    takeaway: 'Adreno loses almost half its SIMD efficiency on the branch tuned for 32 lanes, then gets it back when the branch is aligned to 64. Portable GPU code shouldn\'t assume a warp width; Metal and Vulkan both let you query it.',
+    metrics: ['cycles', 'simdEfficiency'],
+    runs: () => {
+      const every = (n: number) => ({ ...K.divergentBranch('warp', { warpSizeHint: n }), name: `branch flips every ${n} threads` });
+      return [
+        { label: 'Apple M5 · flips every 32', gpu: describeGPU(AppleM5), kernel: every(32) },
+        { label: 'Adreno 7xx · flips every 32', gpu: describeGPU(Adreno7xx), kernel: every(32) },
+        { label: 'Adreno 7xx · flips every 64', gpu: describeGPU(Adreno7xx), kernel: every(64) },
+      ];
+    },
+  },
+  {
+    id: 'apple-matrix',
+    title: 'Apple: ALU matrix math vs Neural Accelerators',
+    question: 'What did adding matrix units to every Apple GPU core change?',
+    explain: 'Before M5, Metal\'s simdgroup_matrix operations ran on the GPU core\'s ordinary 32-wide ALUs: convenient to write, but the same FMAs underneath. M5 added a Neural Accelerator to every GPU core, which is Apple\'s equivalent of a tensor core. The first two runs isolate the generation; the last two isolate the matrix unit.',
+    takeaway: 'Bigger caches and more bandwidth barely move a GEMM that\'s limited by issuing FMAs. The matrix unit roughly halves the time, the same step NVIDIA took with Volta.',
+    metrics: ['cycles', 'issueUtilization'],
+    runs: () => [
+      { label: 'M1 · ALU FMAs', gpu: describeGPU(AppleM1), kernel: K.gemmTile('scalar') },
+      { label: 'M5 · ALU FMAs', gpu: describeGPU(AppleM5), kernel: K.gemmTile('scalar') },
+      { label: 'M5 · Neural Accelerator', gpu: describeGPU(AppleM5), kernel: K.gemmTile('tensor') },
+    ],
   },
 ];
 

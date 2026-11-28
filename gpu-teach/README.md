@@ -30,6 +30,8 @@ src/dsl/
                      AMD: Wave64 (GCN), Wave32 (RDNA)
                      Intel: Arc Alchemist-, Battlemage-like
                      Broadcom: VideoCore IV-, VideoCore VII-like
+                     Apple: M1-, M5-like
+                     Qualcomm: Adreno 6xx-, Adreno 7xx-like
 src/experiments.tsx  curated A/B comparisons
 src/ui/              lab UI; simulations run in a Web Worker
 ```
@@ -38,14 +40,15 @@ src/ui/              lab UI; simulations run in a Web Worker
 
 The model uses NVIDIA vocabulary (SM, warp, shared memory), but each concept maps onto the other vendors' hardware:
 
-| Model | NVIDIA | AMD | Intel Arc | Broadcom VideoCore |
-| --- | --- | --- | --- | --- |
-| SM | SM | CU / WGP | Xe-core | slice (4 QPUs) |
-| scheduler | SM sub-partition | SIMD | vector engine (XVE) | QPU |
-| warp | warp (32) | wavefront (32/64) | sub-group (8/16/32) | 16-wide QPU thread |
-| `simdWidth` | 32 | 16 (GCN) / 32 (RDNA) | 8 (Xe-HPG) / 16 (Xe2) | 4 |
-| shared memory | shared memory | LDS | SLM | VPM (IV) / emulated in memory (VII) |
-| tensor cores | tensor cores | (not modeled) | XMX | — |
+| Model | NVIDIA | AMD | Intel Arc | Apple | Qualcomm Adreno | Broadcom VideoCore |
+| --- | --- | --- | --- | --- | --- | --- |
+| SM | SM | CU / WGP | Xe-core | GPU core | shader processor (SP) | slice (4 QPUs) |
+| scheduler | SM sub-partition | SIMD | vector engine (XVE) | SIMD scheduler | wave scheduler | QPU |
+| warp | warp (32) | wavefront (32/64) | sub-group (8/16/32) | SIMD-group (32) | wave (64, or 128 for half precision) | 16-wide QPU thread |
+| `simdWidth` | 32 | 16 (GCN) / 32 (RDNA) | 8 (Xe-HPG) / 16 (Xe2) | 32 | 64 | 4 |
+| shared memory | shared memory | LDS | SLM | threadgroup memory (32 KB) | local memory (LM) | VPM (IV) / emulated in memory (VII) |
+| L2 | L2 | L2 | L2 | L2 (+ system-level cache, not modeled) | UCHE | L2 |
+| tensor cores | tensor cores | (not modeled) | XMX | Neural Accelerators (M5+) | — | — |
 
 VideoCore has only 4096 registers per slice, so most desktop-sized kernels don't fit; the real compiler would spill registers. The kernel list includes 16-register variants that fit.
 

@@ -190,4 +190,84 @@ export const VideoCoreVII = (
   </GPU>
 );
 
-export const PRESETS = { Classic, Volta, Ampere, Hopper, Wave64, Wave32, ArcAlchemist, ArcBattlemage, VideoCoreIV, VideoCoreVII };
+/*
+ * Apple silicon. A GPU core plays the role of an SM: 4 schedulers, each
+ * driving a 32-wide SIMD, executing 32-thread SIMD-groups. Divergence uses a
+ * per-thread execution mask managed by the compiler (SIMT-stack-like).
+ * Threadgroup memory is capped at 32 KB per threadgroup by Metal. Memory is
+ * unified LPDDR shared with the CPU, with a system-level cache behind the L2
+ * that isn't modeled. M3+ "Dynamic Caching" (registers allocated at run time)
+ * isn't modeled either; see the How it works tab.
+ */
+
+/** M1-era (2020): simdgroup_matrix runs on the ordinary ALUs, so there are no tensor cores. */
+export const AppleM1 = (
+  <GPU name="Apple M1-like" era="Apple silicon, M1 (2020)" sms={4} clockGHz={1.3}>
+    <SM warpSize={32} simdWidth={32} maxWarps={96} maxBlocks={24} registers={65536}>
+      <WarpSchedulers count={4} policy="gto" />
+      <Divergence model="simt-stack" />
+      <Coalescer sectorBytes={64} />
+      <SharedMemory kb={32} banks={32} />
+      <L1 kb={8} lineBytes={128} ways={4} latency={36} />
+    </SM>
+    <L2 kb={1024} latency={220} bytesPerCycle={96} />
+    <DRAM bytesPerCycle={24} latency={450} />
+  </GPU>
+);
+
+/** M5-era (2025): a Neural Accelerator (matrix unit) in every GPU core, bigger caches, more bandwidth. */
+export const AppleM5 = (
+  <GPU name="Apple M5-like" era="Apple silicon, M5 (2025)" sms={4} clockGHz={1.6}>
+    <SM warpSize={32} simdWidth={32} maxWarps={96} maxBlocks={24} registers={65536}>
+      <WarpSchedulers count={4} policy="gto" />
+      <Divergence model="simt-stack" />
+      <Coalescer sectorBytes={64} />
+      <SharedMemory kb={32} banks={32} />
+      <L1 kb={16} lineBytes={128} ways={4} latency={32} />
+      <TensorCores mmaCycles={8} />
+    </SM>
+    <L2 kb={4096} latency={200} bytesPerCycle={128} />
+    <DRAM bytesPerCycle={40} latency={420} />
+  </GPU>
+);
+
+/*
+ * Qualcomm Adreno (Snapdragon). A shader processor (SP) plays the role of an
+ * SM. Adreno runs 64-thread waves for full-precision code (128 for
+ * half precision, which the model doesn't distinguish), so divergence has
+ * wave64 granularity like AMD GCN. Each SP has local memory (LM) for compute
+ * and a small L1; UCHE is the shared L2. The large on-chip GMEM is for
+ * tile-based rendering and isn't used by compute, so it isn't modeled.
+ */
+
+/** Adreno 6xx (Snapdragon 845–888, 2018–2021). */
+export const Adreno6xx = (
+  <GPU name="Adreno 6xx-like" era="Qualcomm Adreno 6xx (2018)" sms={2} clockGHz={0.6}>
+    <SM warpSize={64} simdWidth={64} maxWarps={16} maxBlocks={8} registers={32768}>
+      <WarpSchedulers count={2} policy="lrr" />
+      <Divergence model="simt-stack" />
+      <Coalescer sectorBytes={64} />
+      <SharedMemory kb={32} banks={32} />
+      <L1 kb={16} lineBytes={64} ways={4} latency={40} />
+    </SM>
+    <L2 kb={256} lineBytes={64} latency={150} bytesPerCycle={64} />
+    <DRAM bytesPerCycle={32} latency={400} />
+  </GPU>
+);
+
+/** Adreno 7xx (Snapdragon 8 Gen 1–3, 2021–2023): more SPs, bigger register file and caches. */
+export const Adreno7xx = (
+  <GPU name="Adreno 7xx-like" era="Qualcomm Adreno 7xx (2022)" sms={4} clockGHz={0.9}>
+    <SM warpSize={64} simdWidth={64} maxWarps={32} maxBlocks={16} registers={65536}>
+      <WarpSchedulers count={2} policy="lrr" />
+      <Divergence model="simt-stack" />
+      <Coalescer sectorBytes={64} />
+      <SharedMemory kb={32} banks={32} />
+      <L1 kb={32} lineBytes={64} ways={4} latency={36} />
+    </SM>
+    <L2 kb={1024} lineBytes={64} latency={150} bytesPerCycle={96} />
+    <DRAM bytesPerCycle={40} latency={400} />
+  </GPU>
+);
+
+export const PRESETS = { Classic, Volta, Ampere, Hopper, Wave64, Wave32, ArcAlchemist, ArcBattlemage, VideoCoreIV, VideoCoreVII, AppleM1, AppleM5, Adreno6xx, Adreno7xx };

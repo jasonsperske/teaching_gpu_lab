@@ -66,7 +66,7 @@ export function Playground() {
           <Select label="Schedulers / SM" value={sm.schedulers} options={nums([1, 2, 4, 8, 16])} onChange={(v) => edit((c) => { c.sm.schedulers = v; })} />
           <Select label="Policy" value={sm.policy} options={[['lrr', 'Round robin'], ['gto', 'Greedy-then-oldest']]} onChange={(v) => edit((c) => { c.sm.policy = v; })} />
           <Select label="Divergence" value={sm.divergence} options={[['simt-stack', 'SIMT stack'], ['its', 'Independent threads']]} onChange={(v) => edit((c) => { c.sm.divergence = v; })} />
-          <Select label="Max warps / SM" value={sm.maxWarps} options={nums([8, 16, 32, 48, 64, 128])} onChange={(v) => edit((c) => { c.sm.maxWarps = v; })} />
+          <Select label="Max warps / SM" value={sm.maxWarps} options={nums([8, 16, 32, 48, 64, 96, 128])} onChange={(v) => edit((c) => { c.sm.maxWarps = v; })} />
           <Select label="Register file" value={sm.registers} options={[[4096, '16 KB'], [16384, '64 KB'], [32768, '128 KB'], [65536, '256 KB'], [131072, '512 KB']]} onChange={(v) => edit((c) => { c.sm.registers = v; })} />
         </div>
       </details>
@@ -75,8 +75,8 @@ export function Playground() {
         <summary>Memory</summary>
         <div className="knobs">
           <Select label="Transaction size" value={sm.sectorBytes} options={nums([32, 64, 128], ' B')} onChange={(v) => edit((c) => { c.sm.sectorBytes = v; })} />
-          <Select label="L1" value={sm.l1?.kb ?? 0} options={[[0, 'none'], ...nums([16, 32, 64, 128], ' KB')]} onChange={(v) => edit((c) => { c.sm.l1 = v ? { ...(c.sm.l1 ?? { lineBytes: 128, ways: 4, latency: 30 }), kb: v } : null; })} />
-          <Select label="Shared memory" value={sm.sharedMemKB} options={nums([12, 16, 48, 64, 96, 128, 164, 228], ' KB')} onChange={(v) => edit((c) => { c.sm.sharedMemKB = v; })} />
+          <Select label="L1" value={sm.l1?.kb ?? 0} options={[[0, 'none'], ...nums([8, 16, 32, 64, 128], ' KB')]} onChange={(v) => edit((c) => { c.sm.l1 = v ? { ...(c.sm.l1 ?? { lineBytes: 128, ways: 4, latency: 30 }), kb: v } : null; })} />
+          <Select label="Shared memory" value={sm.sharedMemKB} options={nums([12, 16, 32, 48, 64, 96, 128, 164, 228], ' KB')} onChange={(v) => edit((c) => { c.sm.sharedMemKB = v; })} />
           <Select label="Shared banks" value={sm.sharedBanks} options={nums([16, 32, 64])} onChange={(v) => edit((c) => { c.sm.sharedBanks = v; })} />
           <Select label="L2" value={cfg.l2.kb} options={[[128, '128 KB'], [256, '256 KB'], [1024, '1 MB'], [4096, '4 MB'], [8192, '8 MB'], [16384, '16 MB']]} onChange={(v) => edit((c) => { c.l2.kb = v; })} />
           <Select label="DRAM bandwidth" value={cfg.dram.bytesPerCycle} options={nums([8, 16, 32, 40, 64, 128], ' B/cyc')} onChange={(v) => edit((c) => { c.dram.bytesPerCycle = v; })} />
