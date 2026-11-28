@@ -7,7 +7,7 @@ import { cloneConfig } from './core/config';
 import type { Kernel } from './core/isa';
 import * as K from './core/kernels';
 import { describeGPU } from './dsl/components';
-import { Ampere, Classic, Hopper, Volta, Wave32, Wave64 } from './dsl/presets';
+import { Ampere, ArcAlchemist, ArcBattlemage, Classic, Hopper, VideoCoreVII, Volta, Wave32, Wave64 } from './dsl/presets';
 import type { SimResult } from './core/gpu';
 
 export interface Run { label: string; gpu: GPUConfig; kernel: Kernel }
@@ -149,6 +149,52 @@ export const EXPERIMENTS: Experiment[] = [
       { label: 'wave32', gpu: describeGPU(Wave32), kernel: K.branchEvery32() },
       { label: 'wave64', gpu: describeGPU(Wave64), kernel: K.branchEvery32() },
     ],
+  },
+  {
+    id: 'subgroups',
+    title: 'Intel sub-groups: SIMD16 vs SIMD32',
+    question: 'What if the compiler, not the hardware, picks the warp width?',
+    explain: 'Intel GPUs run a kernel as a sub-group of 8, 16 or 32 lanes, and the compiler chooses which. On Arc Alchemist a vector engine is 8 lanes wide, so a SIMD16 sub-group takes 2 passes and SIMD32 takes 4. Wider sub-groups mean fewer instructions to issue, but divergence happens at a coarser grain. This branch flips every 16 threads: uniform for SIMD16, divergent for SIMD32. Watch both SIMD efficiency and total cycles.',
+    takeaway: 'SIMD32 wastes almost half its lanes on this branch, yet it finishes slightly sooner: the kernel is limited by memory, and SIMD32 issues half as many instructions to keep DRAM busy. Divergence costs ALU time, which only hurts when the ALUs are the bottleneck. That\'s why picking a sub-group width is a per-kernel tuning decision on Intel, not a fixed rule.',
+    metrics: ['cycles', 'simdEfficiency', 'issueUtilization'],
+    runs: () => {
+      const s16 = tweak(describeGPU(ArcAlchemist), 'Arc · SIMD16', () => {});
+      const s32 = tweak(s16, 'Arc · SIMD32', (c) => { c.sm.warpSize = 32; });
+      const k = K.divergentBranch('warp', { warpSizeHint: 16 });
+      return [
+        { label: 'SIMD16 sub-group', gpu: s16, kernel: { ...k, name: 'branch flips every 16 threads' } },
+        { label: 'SIMD32 sub-group', gpu: s32, kernel: { ...k, name: 'branch flips every 16 threads' } },
+      ];
+    },
+  },
+  {
+    id: 'videocore',
+    title: 'Tiny register files: VideoCore threads',
+    question: 'How does a Raspberry Pi GPU hide latency with only 64 registers per lane?',
+    explain: 'A VideoCore QPU has one 64-entry register file per lane, shared by its hardware threads. A kernel that needs at most 16 registers can run 4 threads per QPU, 32 registers gives 2 threads, and 64 gives 1. A slice has 4 QPUs, so it holds 4096 registers, 1/16 of an NVIDIA SM. A desktop-sized block of 128 threads × 64 registers simply doesn\'t fit; the real compiler would spill registers to memory instead.',
+    takeaway: 'On a small GPU, register pressure decides occupancy even more than on a big one. Halving registers per thread doubles the warps available to hide DRAM latency, which is why Pi GPU code is written to stay under 16 or 32 registers.',
+    metrics: ['cycles', 'occupancy', 'dramUtilization'],
+    runs: () => {
+      const v = describeGPU(VideoCoreVII);
+      return [16, 32, 64].map((r) => ({ label: `${r} regs/thread`, gpu: v, kernel: K.latencyBound(r) }));
+    },
+  },
+  {
+    id: 'vendors',
+    title: 'One kernel, four vendors',
+    question: 'How do NVIDIA, AMD, Intel and Broadcom designs compare on the same simple kernel?',
+    explain: 'A coalesced vectorAdd, sized to 16 registers per thread so it fits everywhere, runs on a Hopper-like SM (32-wide warps), an RDNA-style CU (wave32), an Arc Battlemage Xe-core (16-wide sub-groups) and a VideoCore VII slice (16-wide on a 4-lane ALU). Clock speeds differ (VideoCore runs at about a third of the others), so compare where the time goes, not only the cycle count.',
+    takeaway: 'All four are bandwidth-bound on this kernel. The big designs keep DRAM busy with many warps in flight. VideoCore has few lanes and few threads, but its memory is just as slow, so it hits the same limit with far less compute behind it.',
+    metrics: ['cycles', 'dramUtilization', 'occupancy', 'issueUtilization'],
+    runs: () => {
+      const k = K.vectorAdd(1, { regs: 16 });
+      return [
+        { label: 'NVIDIA · Hopper-like', gpu: describeGPU(Hopper), kernel: k },
+        { label: 'AMD · Wave32', gpu: describeGPU(Wave32), kernel: k },
+        { label: 'Intel · Arc Battlemage-like', gpu: describeGPU(ArcBattlemage), kernel: k },
+        { label: 'Broadcom · VideoCore VII-like', gpu: describeGPU(VideoCoreVII), kernel: k },
+      ];
+    },
   },
 ];
 

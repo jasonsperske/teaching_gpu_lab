@@ -19,7 +19,7 @@ export interface CacheConfig {
 }
 
 export interface SMConfig {
-  /** threads per warp: 32 on NVIDIA, 32 or 64 ("wave64") on AMD */
+  /** threads per warp: 32 on NVIDIA, 32 or 64 ("wave64") on AMD, 8/16/32 sub-groups on Intel, 16 on Broadcom VideoCore */
   warpSize: number;
   /** lanes the ALU executes per cycle; warpSize/simdWidth cycles per instruction */
   simdWidth: number;

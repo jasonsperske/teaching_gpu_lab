@@ -29,7 +29,7 @@ type Kids = { children?: ReactNode };
 
 export interface GPUProps extends Kids { name: string; sms?: number; clockGHz?: number; era?: string }
 export interface SMProps extends Kids {
-  warpSize?: 32 | 64; simdWidth?: number; maxWarps?: number; maxBlocks?: number; registers?: number;
+  warpSize?: 8 | 16 | 32 | 64; simdWidth?: number; maxWarps?: number; maxBlocks?: number; registers?: number;
   aluLatency?: number; sfuLatency?: number;
 }
 export interface WarpSchedulersProps { count?: number; policy?: SchedulerPolicyId }

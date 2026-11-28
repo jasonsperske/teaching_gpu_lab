@@ -4,6 +4,8 @@ An interactive, in-browser lab for learning how GPUs actually spend their cycles
 
 GPU Teaching Lab is a **cycle-level GPU timing model** written in TypeScript, with a React UI on top. You pick a kernel and a piece of hardware (or describe your own hardware in JSX), and it simulates warp by warp and cycle by cycle where the time goes: stalls, divergence, uncoalesced memory, bank conflicts, occupancy limits, cache misses, and so on.
 
+It ships with hardware presets in the spirit of **NVIDIA** (Fermi through Hopper), **AMD** (GCN wave64 and RDNA wave32), **Intel Arc** (Alchemist and Battlemage) and **Broadcom VideoCore** (the Raspberry Pi GPUs).
+
 It's meant for students, instructors, and anyone who has read "coalesce your loads" or "avoid divergence" and wants to *see* why it matters. Every design choice is a small, swappable object, so you can change one thing and compare two hardware generations side by side.
 
 > Everything runs in your browser. There's no server: simulations run in a Web Worker, and the whole app builds to one static `index.html`.
@@ -14,7 +16,7 @@ Open the hosted version (see [Deploying to GitHub Pages](#deploying-to-github-pa
 
 | Tab | What it's for |
 | --- | --- |
-| **Experiments** | Curated A/B comparisons that each isolate one idea: memory coalescing, branch divergence, shared-memory bank conflicts, occupancy & latency hiding, warp scheduling & caches, tensor cores / cp.async / TMA, the same kernel on four generations, and wave32 vs wave64. |
+| **Experiments** | Curated A/B comparisons that each isolate one idea: memory coalescing, branch divergence, shared-memory bank conflicts, occupancy & latency hiding, warp scheduling & caches, tensor cores / cp.async / TMA, the same kernel on four generations, wave32 vs wave64, Intel sub-group widths, VideoCore's tiny register file, and one kernel across four vendors. |
 | **Playground** | Change the hardware knobs (schedulers, divergence model, caches, warp width, and more) and the kernel parameters yourself, then watch the results update. |
 | **Op codes** | Every instruction in the model's ISA, with its actual timing code and a per-instruction trace from a one-warp probe kernel. |
 | **How it works** | An architecture overview, what the model leaves out, and where leading-edge features (clusters/DSMEM, warp specialization, FP4, chiplets, …) would plug in. |

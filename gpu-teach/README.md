@@ -26,10 +26,28 @@ src/core/            ← the simulator (no React)
 src/dsl/
   components.tsx     <GPU> <SM> <WarpSchedulers> <Divergence> <Coalescer> <SharedMemory>
                      <L1> <TensorCores> <AsyncCopy> <L2> <DRAM>, plus describeGPU()
-  presets.tsx        Classic (Fermi-era), Volta-, Ampere-, Hopper-like, Wave64, Wave32
+  presets.tsx        NVIDIA: Classic (Fermi-era), Volta-, Ampere-, Hopper-like
+                     AMD: Wave64 (GCN), Wave32 (RDNA)
+                     Intel: Arc Alchemist-, Battlemage-like
+                     Broadcom: VideoCore IV-, VideoCore VII-like
 src/experiments.tsx  curated A/B comparisons
 src/ui/              lab UI; simulations run in a Web Worker
 ```
+
+## Vendor mapping
+
+The model uses NVIDIA vocabulary (SM, warp, shared memory), but each concept maps onto the other vendors' hardware:
+
+| Model | NVIDIA | AMD | Intel Arc | Broadcom VideoCore |
+| --- | --- | --- | --- | --- |
+| SM | SM | CU / WGP | Xe-core | slice (4 QPUs) |
+| scheduler | SM sub-partition | SIMD | vector engine (XVE) | QPU |
+| warp | warp (32) | wavefront (32/64) | sub-group (8/16/32) | 16-wide QPU thread |
+| `simdWidth` | 32 | 16 (GCN) / 32 (RDNA) | 8 (Xe-HPG) / 16 (Xe2) | 4 |
+| shared memory | shared memory | LDS | SLM | VPM (IV) / emulated in memory (VII) |
+| tensor cores | tensor cores | (not modeled) | XMX | — |
+
+VideoCore has only 4096 registers per slice, so most desktop-sized kernels don't fit; the real compiler would spill registers. The kernel list includes 16-register variants that fit.
 
 ## Defining hardware
 
