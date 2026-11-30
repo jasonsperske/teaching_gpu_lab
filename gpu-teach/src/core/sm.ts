@@ -71,7 +71,7 @@ export interface SimContext {
   trace?: TraceEvent[];
 }
 
-interface Block { id: number; warps: Warp[]; live: number; arrived: number; asyncDone: Map<number, number> }
+interface Block { id: number; warps: Warp[]; live: number; arrived: number; /** barrier release time, while one is pending */ releaseAt: number; asyncDone: Map<number, number> }
 interface Warp { indexInBlock: number; block: Block; sched: number; paths: Path[]; atBarrier: boolean; done: boolean; seq: number }
 
 const srcsOf = (s: OpStmt): Reg[] => ('src' in s && s.src) || [];
@@ -121,7 +121,7 @@ export class SM {
     const { warpSize } = this.ctx.cfg.sm;
     const { blockDim } = this.ctx.kernel;
     const nWarps = Math.ceil(blockDim / warpSize);
-    const block: Block = { id: blockId, warps: [], live: nWarps, arrived: 0, asyncDone: new Map() };
+    const block: Block = { id: blockId, warps: [], live: nWarps, arrived: 0, releaseAt: Infinity, asyncDone: new Map() };
     for (let w = 0; w < nWarps; w++) {
       const lanes: number[] = [];
       for (let l = 0; l < warpSize; l++) if (w * warpSize + l < blockDim) lanes.push(l);
@@ -150,7 +150,10 @@ export class SM {
       };
       let did = false;
       for (const w of policy.order(q, this.last[s])) {
-        if (w.atBarrier) { note({ reason: 'barrier', wake: Infinity }); continue; }
+        if (w.atBarrier) {
+          if (cycle < w.block.releaseAt) { note({ reason: 'barrier', wake: w.block.releaseAt }); continue; }
+          this.release(w.block);
+        }
         for (const p of divergence.issuable(w.paths)) {
           const ins = program[p.pc];
           const blocker = this.check(ins, p, w, s, cycle);
@@ -215,7 +218,7 @@ export class SM {
       mem, l1: this.l1, lineBytes: cfg.sm.l1?.lineBytes ?? cfg.l2.lineBytes, stats,
       asyncDone: (stage) => w.block.asyncDone.get(stage) ?? 0,
       setAsyncDone: (stage, t) => { w.block.asyncDone.set(stage, t); },
-      arriveAtBarrier: () => this.arrive(w),
+      arriveAtBarrier: () => this.arrive(w, cycle),
       note: (k, v) => { if (ev) ev.notes[k] = v; },
     };
   }
@@ -264,33 +267,41 @@ export class SM {
 
     w.paths = reconcile(w.paths);
     if (ev) ev.notes.paths = w.paths.length;
-    return w.paths.length ? 0 : this.retire(w);
+    return w.paths.length ? 0 : this.retire(w, cycle);
   }
 
   // #region barrier
-  private arrive(w: Warp) {
+  private arrive(w: Warp, cycle: number) {
     w.atBarrier = true;
     w.block.arrived++;
-    this.maybeReleaseBarrier(w.block);
+    this.maybeReleaseBarrier(w.block, cycle);
   }
 
-  private maybeReleaseBarrier(b: Block) {
+  private maybeReleaseBarrier(b: Block, cycle: number) {
     // Warps that already exited don't count, or the barrier would never open.
     if (b.live > 0 && b.arrived >= b.live) {
-      for (const x of b.warps) x.atBarrier = false;
-      b.arrived = 0;
+      const { base, perWarp } = this.ctx.cfg.sm.barrier;
+      const latency = Math.ceil(base + perWarp * b.live);
+      if (latency === 0) this.release(b);
+      else b.releaseAt = cycle + latency; // step() releases the block once this cycle comes
     }
+  }
+
+  private release(b: Block) {
+    for (const x of b.warps) x.atBarrier = false;
+    b.arrived = 0;
+    b.releaseAt = Infinity;
   }
   // #endregion
 
-  private retire(w: Warp): number {
+  private retire(w: Warp, cycle: number): number {
     w.done = true;
     const q = this.queues[w.sched];
     q.splice(q.indexOf(w), 1);
     if (this.last[w.sched] === w) this.last[w.sched] = null;
     const b = w.block;
     b.live--;
-    this.maybeReleaseBarrier(b);
+    this.maybeReleaseBarrier(b, cycle);
     if (b.live === 0) {
       this.blocks.splice(this.blocks.indexOf(b), 1);
       return 1;

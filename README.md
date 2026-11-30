@@ -62,7 +62,7 @@ The simulator core (`gpu-teach/src/core/`) has no React dependency. Hardware is 
 
 ## Limitations
 
-This is a teaching model, not a validated simulator. It doesn't compute data values. It uses one scoreboard per path and has no instruction cache, write-back L2, DRAM row buffers, or network-on-chip. Preset numbers are illustrative, not taken from vendor datasheets.
+This is a teaching model, not a validated simulator. It doesn't compute data values. It uses one scoreboard per path and has no instruction cache, write-back L2, DRAM row buffers, or network-on-chip. Preset numbers are illustrative, not taken from vendor datasheets, except for **RTX 3080 (measured)**, which is calibrated to microbenchmarks of a real card. See [`ground-truth/`](ground-truth/README.md) for the measurements, what matches, and what still doesn't.
 
 ## License
 

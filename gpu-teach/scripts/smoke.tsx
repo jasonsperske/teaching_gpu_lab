@@ -3,6 +3,7 @@ import { simulate } from '../src/core/gpu';
 import { describeGPU } from '../src/dsl/components';
 import { PRESETS } from '../src/dsl/presets';
 import { PRESET_NAMES, WORKLOADS } from '../src/optimize';
+import { validate } from './groundTruth';
 
 for (const e of EXPERIMENTS) {
   console.log(`\n== ${e.title}`);
@@ -30,3 +31,6 @@ for (const p of PRESET_NAMES) for (const w of WORKLOADS) {
   w.notes?.(cfg); ladders++;
 }
 console.log(`\n== Optimize: ${ladders} ladders built`);
+
+// The measured preset must keep matching the recorded hardware results.
+if (!validate()) throw new Error('RTX3080 preset no longer matches ground-truth/results/rtx3080.json');

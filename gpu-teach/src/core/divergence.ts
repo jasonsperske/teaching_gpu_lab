@@ -16,7 +16,9 @@
  *
  *  - Independent Thread Scheduling (Volta and later): every path has its own
  *    pc and the scheduler can interleave them. A stall on one side can be
- *    hidden by the other. (It also makes intra-warp locks deadlock-free,
+ *    hidden by the other. This model always takes that chance, so it is a best
+ *    case: on the RTX 3080 measured in ground-truth/, real divergent branches
+ *    ran one side after the other, as the SIMT stack does. (ITS also makes intra-warp locks deadlock-free,
  *    which a timing model can't show, but it's the original motivation.)
  */
 import type { Reg } from './isa';
@@ -59,7 +61,7 @@ export const SIMT_STACK: DivergenceModel = {
 export const INDEPENDENT_THREAD_SCHEDULING: DivergenceModel = {
   id: 'its',
   label: 'Independent thread scheduling',
-  summary: 'Every path is schedulable; divergent sides can interleave to hide latency.',
+  summary: 'Every path is schedulable; divergent sides can interleave to hide latency (best case; not seen on a measured RTX 3080).',
   issuable(paths) {
     return paths.filter((p) => !isParked(p));
   },

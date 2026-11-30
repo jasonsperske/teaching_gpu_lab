@@ -48,6 +48,12 @@ export interface SMConfig {
   tma: boolean;
   aluLatency: number;
   sfuLatency: number;
+  /** passes an integer `alu` op takes per fma pass: 1 = full rate, 2 = half rate */
+  intPasses: number;
+  /** passes an `sfu` op takes per fma pass: 4 = quarter rate */
+  sfuPasses: number;
+  /** cycles from the last warp's arrival at a barrier until release: base + perWarp × warps in the block */
+  barrier: { base: number; perWarp: number };
 }
 
 export interface GPUConfig {
@@ -83,6 +89,9 @@ export const DEFAULT_CONFIG: GPUConfig = {
     tma: false,
     aluLatency: 4,
     sfuLatency: 20,
+    intPasses: 1,
+    sfuPasses: 4,
+    barrier: { base: 0, perWarp: 0 },
   },
   l2: { kb: 512, lineBytes: 128, ways: 16, latency: 200, bytesPerCycle: 128 },
   dram: { latency: 400, bytesPerCycle: 32 },
@@ -91,7 +100,7 @@ export const DEFAULT_CONFIG: GPUConfig = {
 export function cloneConfig(c: GPUConfig): GPUConfig {
   return {
     ...c,
-    sm: { ...c.sm, l1: c.sm.l1 ? { ...c.sm.l1 } : null, tensor: c.sm.tensor ? { ...c.sm.tensor } : null },
+    sm: { ...c.sm, l1: c.sm.l1 ? { ...c.sm.l1 } : null, tensor: c.sm.tensor ? { ...c.sm.tensor } : null, barrier: { ...c.sm.barrier } },
     l2: { ...c.l2 },
     dram: { ...c.dram },
   };

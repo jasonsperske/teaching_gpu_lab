@@ -6,6 +6,7 @@ A cycle-level GPU timing model. Hardware is described in **JSX**, kernels and co
 npm install
 npm run dev      # interactive lab
 npm run smoke    # run every experiment in Node and print a table
+npm run validate # compare the RTX3080 preset with measurements of a real card
 npm run build    # single-file dist/index.html (deployable to any static host)
 ```
 
@@ -26,7 +27,8 @@ src/core/            ← the simulator (no React)
 src/dsl/
   components.tsx     <GPU> <SM> <WarpSchedulers> <Divergence> <Coalescer> <SharedMemory>
                      <L1> <TensorCores> <AsyncCopy> <L2> <DRAM>, plus describeGPU()
-  presets.tsx        NVIDIA: Classic (Fermi-era), Volta-, Ampere-, Hopper-like
+  presets.tsx        NVIDIA: Classic (Fermi-era), Volta-, Ampere-, Hopper-like,
+                     RTX3080 (measured; see ../ground-truth)
                      AMD: Wave64 (GCN), Wave32 (RDNA)
                      Intel: Arc Alchemist-, Battlemage-like
                      Broadcom: VideoCore IV-, VideoCore VII-like
@@ -114,7 +116,7 @@ To add an opcode: add a `Stmt` variant in `isa.ts`, an `OpcodeDef` in `ops.ts` w
 
 ## What the model leaves out
 
-It doesn't compute data values, and it uses one scoreboard per path, no instruction cache, no write-back L2, no DRAM row buffers, and no NoC. Preset numbers are illustrative, not from datasheets. The **How it works** tab lists leading-edge features (clusters/DSMEM, warp specialization, tensor memory, FP4, dual issue, dynamic caching, chiplets) and where each one would plug in.
+It doesn't compute data values, and it uses one scoreboard per path, no instruction cache, no write-back L2, no DRAM row buffers, and no NoC. Preset numbers are illustrative, not from datasheets, except RTX3080, which is measured (`../ground-truth`). The **How it works** tab lists leading-edge features (clusters/DSMEM, warp specialization, tensor memory, FP4, dual issue, dynamic caching, chiplets) and where each one would plug in.
 
 ## License
 
