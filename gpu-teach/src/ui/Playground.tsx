@@ -76,12 +76,12 @@ export function Playground() {
         <summary>Memory</summary>
         <div className="knobs">
           <Select label="Transaction size" value={sm.sectorBytes} options={nums([16, 32, 64, 128], ' B')} onChange={(v) => edit((c) => { c.sm.sectorBytes = v; })} />
-          <Select label="L1" value={sm.l1?.kb ?? 0} options={[[0, 'none'], ...nums([8, 16, 32, 64, 128, 256], ' KB')]} onChange={(v) => edit((c) => { c.sm.l1 = v ? { ...(c.sm.l1 ?? { lineBytes: 128, ways: 4, latency: 30 }), kb: v } : null; })} />
-          <Select label="Shared memory" value={sm.sharedMemKB} options={nums([4, 12, 16, 32, 48, 64, 96, 128, 164, 228, 512], ' KB')} onChange={(v) => edit((c) => { c.sm.sharedMemKB = v; })} />
+          <Select label="L1" value={sm.l1?.kb ?? 0} options={[[0, 'none'], ...nums([8, 16, 32, 64, 96, 128, 256], ' KB')]} onChange={(v) => edit((c) => { c.sm.l1 = v ? { ...(c.sm.l1 ?? { lineBytes: 128, ways: 4, latency: 30 }), kb: v } : null; })} />
+          <Select label="Shared memory" value={sm.sharedMemKB} options={nums([4, 12, 16, 32, 48, 64, 96, 99, 128, 164, 228, 512], ' KB')} onChange={(v) => edit((c) => { c.sm.sharedMemKB = v; })} />
           <Select label="Shared banks" value={sm.sharedBanks} options={nums([4, 16, 32, 64])} onChange={(v) => edit((c) => { c.sm.sharedBanks = v; })} />
-          <Select label="L2" value={cfg.l2.kb} options={[[16, '16 KB'], [128, '128 KB'], [256, '256 KB'], [1024, '1 MB'], [4096, '4 MB'], [8192, '8 MB'], [16384, '16 MB'], [65536, '64 MB']]} onChange={(v) => edit((c) => { c.l2.kb = v; })} />
-          <Select label="DRAM bandwidth" value={cfg.dram.bytesPerCycle} options={nums([2, 8, 16, 24, 32, 40, 64, 128, 256], ' B/cyc')} onChange={(v) => edit((c) => { c.dram.bytesPerCycle = v; })} />
-          <Select label="DRAM latency" value={cfg.dram.latency} options={nums([12, 120, 150, 200, 250, 400, 420, 450, 600, 800], ' cyc')} onChange={(v) => edit((c) => { c.dram.latency = v; })} />
+          <Select label="L2" value={cfg.l2.kb} options={[[16, '16 KB'], [128, '128 KB'], [256, '256 KB'], [1024, '1 MB'], [4096, '4 MB'], [6144, '6 MB'], [8192, '8 MB'], [16384, '16 MB'], [65536, '64 MB']]} onChange={(v) => edit((c) => { c.l2.kb = v; })} />
+          <Select label="DRAM bandwidth" value={cfg.dram.bytesPerCycle} options={nums([2, 8, 16, 24, 28, 32, 40, 64, 128, 256], ' B/cyc')} onChange={(v) => edit((c) => { c.dram.bytesPerCycle = v; })} />
+          <Select label="DRAM latency" value={cfg.dram.latency} options={nums([12, 120, 150, 200, 250, 291, 400, 420, 450, 600, 800], ' cyc')} onChange={(v) => edit((c) => { c.dram.latency = v; })} />
         </div>
       </details>
 

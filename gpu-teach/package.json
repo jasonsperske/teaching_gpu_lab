@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "smoke": "tsx scripts/smoke.tsx",
+    "validate": "tsx scripts/validate.tsx",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

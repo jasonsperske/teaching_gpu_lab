@@ -31,6 +31,8 @@ export interface GPUProps extends Kids { name: string; sms?: number; clockGHz?: 
 export interface SMProps extends Kids {
   warpSize?: 8 | 16 | 32 | 64; simdWidth?: number; maxWarps?: number; maxBlocks?: number; registers?: number;
   aluLatency?: number; sfuLatency?: number;
+  /** integer / sfu passes per fma pass, and barrier cost; see config.ts */
+  intPasses?: number; sfuPasses?: number; barrier?: { base: number; perWarp: number };
 }
 export interface WarpSchedulersProps { count?: number; policy?: SchedulerPolicyId }
 export interface DivergenceProps { model: DivergenceModelId; compaction?: boolean }
@@ -81,7 +83,9 @@ export function describeGPU(el: ReactElement<GPUProps>): GPUConfig {
 
   each(p.children, (c) => {
     if (c.type === SM) {
-      Object.assign(cfg.sm, defined(c.props as SMProps));
+      const p = defined(c.props as SMProps);
+      Object.assign(cfg.sm, p);
+      if (p.barrier) cfg.sm.barrier = { ...p.barrier };
       each(c.props.children, (s) => {
         const sp = s.props;
         if (s.type === WarpSchedulers) { if (sp.count) cfg.sm.schedulers = sp.count; if (sp.policy) cfg.sm.policy = sp.policy; }

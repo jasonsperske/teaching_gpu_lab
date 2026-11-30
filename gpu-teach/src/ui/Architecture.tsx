@@ -71,7 +71,7 @@ export function Architecture() {
       <div className="frontier">
         {FRONTIER.map(([t, d]) => <div key={t}><strong>{t}</strong><p>{d}</p></div>)}
       </div>
-      <p className="muted small">Preset numbers are illustrative and scaled down to a few SMs. The model keeps the shape of each design (which features exist, which way each knob moved) but not datasheet accuracy.</p>
+      <p className="muted small">Preset numbers are illustrative and scaled down to a few SMs, except RTX 3080, which is scaled down but measured on a real card. The model keeps the shape of each design (which features exist, which way each knob moved) but not datasheet accuracy.</p>
     </article>
   );
 }

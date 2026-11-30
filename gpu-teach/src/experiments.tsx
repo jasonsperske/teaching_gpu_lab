@@ -50,8 +50,8 @@ export const EXPERIMENTS: Experiment[] = [
     id: 'divergence',
     title: 'Branch divergence',
     question: 'What happens when threads in a warp take different branches?',
-    explain: 'All lanes in a warp share one instruction stream. On a divergent branch the hardware runs the "then" lanes with the others masked off, then the "else" lanes. With a classic SIMT stack, if the "then" side stalls on memory, the "else" lanes just wait. Independent thread scheduling (Volta+) lets the two sides interleave, so one side\'s memory wait overlaps the other side\'s work. Occupancy is kept low here on purpose, so other warps can\'t hide the latency instead.',
-    takeaway: 'Divergence halves SIMD efficiency no matter what. ITS doesn\'t remove that cost, but it recovers some of the time by overlapping the two sides\' stalls. The gain is biggest when few other warps are around to hide latency.',
+    explain: 'All lanes in a warp share one instruction stream. On a divergent branch the hardware runs the "then" lanes with the others masked off, then the "else" lanes. With a classic SIMT stack, if the "then" side stalls on memory, the "else" lanes just wait. Independent thread scheduling (Volta+) gives each side its own program counter, so the two sides may interleave and one side\'s memory wait can overlap the other side\'s work. The ITS run here assumes the scheduler always takes that chance, which makes it a best case. Occupancy is kept low here on purpose, so other warps can\'t hide the latency instead.',
+    takeaway: 'Divergence halves SIMD efficiency no matter what. The ITS run shows the most that overlapping the two sides\' stalls could recover. Don\'t count on it: on a real RTX 3080 (GA102), both sides of every real branch we timed ran one after the other, exactly as on the SIMT stack (528 cycles per step for one side, 1,057 for both). ITS guarantees forward progress; it doesn\'t promise overlap. Other GPUs and compilers weren\'t tested.',
     metrics: ['cycles', 'simdEfficiency', 'issueUtilization'],
     runs: () => {
       const its = tweak(describeGPU(Volta), 'Volta · ITS', () => {});
@@ -60,7 +60,7 @@ export const EXPERIMENTS: Experiment[] = [
       return [
         { label: 'warp-uniform branch', gpu: stack, kernel: K.divergentBranch('warp', opts) },
         { label: 'lane-divergent · SIMT stack', gpu: stack, kernel: K.divergentBranch('lane', opts) },
-        { label: 'lane-divergent · ITS', gpu: its, kernel: K.divergentBranch('lane', opts) },
+        { label: 'lane-divergent · ITS (best case)', gpu: its, kernel: K.divergentBranch('lane', opts) },
       ];
     },
   },

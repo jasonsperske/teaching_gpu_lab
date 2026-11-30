@@ -128,7 +128,7 @@ export const WORKLOADS: Workload[] = [
     notes: (cfg) => [
       ...fitNote(cfg, fitBlock(cfg), 32),
       ...(cfg.sm.compaction ? ['This GPU has lane compaction: a diverged path only spends SIMD passes on its active lanes, so making branches uniform buys little here.'] : []),
-      ...(cfg.sm.divergence === 'its' ? ['This GPU has independent thread scheduling, which overlaps the two sides\' memory stalls. It still can\'t fill the lanes that are switched off, so uniform branches remain the real fix.'] : []),
+      ...(cfg.sm.divergence === 'its' ? ['This GPU has independent thread scheduling, which the model lets overlap the two sides\' memory stalls. That is a best case: a measured RTX 3080 ran the sides one after the other. Even at best it can\'t fill the lanes that are switched off, so uniform branches remain the real fix.'] : []),
     ],
   },
   {

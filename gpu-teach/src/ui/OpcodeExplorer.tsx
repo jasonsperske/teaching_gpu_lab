@@ -248,7 +248,7 @@ function BranchViz({ doc, pattern, cfg }: { doc: OpcodeDoc; pattern: string; cfg
       <div className="viz-sum">
         {nT} take "then", {lanes.length - nT} take "else". {nT && nT < lanes.length
           ? cfg.sm.divergence === 'its'
-            ? 'Independent thread scheduling can interleave the two paths, so both loads are in flight at once.'
+            ? 'Independent thread scheduling can interleave the two paths, so both loads are in flight at once. This is a best case: a measured RTX 3080 ran the paths one after the other.'
             : 'The SIMT stack runs "then" to completion, masked, before starting "else". Both load latencies are paid one after the other.'
           : 'No divergence: the warp stays together.'}
       </div>

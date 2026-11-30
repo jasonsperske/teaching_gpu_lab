@@ -61,9 +61,9 @@ export interface OpcodeDef<O extends OpName = OpName> {
 // #region alu
 export const ALU: OpcodeDef<'alu'> = {
   op: 'alu', group: 'Arithmetic', unit: 'alu',
-  summary: 'Integer, logic or simple floating-point op. Fully pipelined: a new one can issue every pass, and the result is ready a few cycles later.',
+  summary: 'Integer, logic or simple floating-point op. Pipelined: a new one can issue every pass (every second pass where integer lanes are half rate), and the result is ready a few cycles later.',
   execute(s, env) {
-    env.occupy('alu', env.passes);
+    env.occupy('alu', env.cfg.sm.intPasses * env.passes);
     env.setReg(s.dst, env.cycle + env.cfg.sm.aluLatency + env.passes - 1, false);
   },
 };
@@ -72,7 +72,7 @@ export const ALU: OpcodeDef<'alu'> = {
 // #region fma
 export const FMA: OpcodeDef<'fma'> = {
   op: 'fma', group: 'Arithmetic', unit: 'alu',
-  summary: 'Fused multiply-add, d = a × b + c, on the FP32 pipe. Same timing as alu; it is the workhorse of scalar matrix math.',
+  summary: 'Fused multiply-add, d = a × b + c, on the FP32 pipe. It is the workhorse of scalar matrix math.',
   execute(s, env) {
     env.occupy('alu', env.passes);
     env.setReg(s.dst, env.cycle + env.cfg.sm.aluLatency + env.passes - 1, false);
@@ -83,10 +83,9 @@ export const FMA: OpcodeDef<'fma'> = {
 // #region sfu
 export const SFU: OpcodeDef<'sfu'> = {
   op: 'sfu', group: 'Arithmetic', unit: 'sfu',
-  summary: 'Special-function unit: sin, cos, exp, log, rsqrt. It has a quarter of the ALU\'s lanes, so one warp occupies it for 4 passes, and the latency is long.',
+  summary: 'Special-function unit: sin, cos, exp, log, rsqrt. It has only a fraction of the ALU\'s lanes, so one warp occupies it for several passes (4 by default, 8 on the RTX 3080 preset), and the latency is long.',
   execute(s, env) {
-    const SFU_LANE_FRACTION = 4; // 8 SFU lanes for a 32-lane warp
-    env.occupy('sfu', SFU_LANE_FRACTION * env.passes);
+    env.occupy('sfu', env.cfg.sm.sfuPasses * env.passes); // e.g. 4 passes = 8 SFU lanes for a 32-lane warp
     env.setReg(s.dst, env.cycle + env.cfg.sm.sfuLatency, false);
   },
 };
@@ -228,7 +227,7 @@ export const ASYNC_WAIT: OpcodeDef<'async.wait'> = {
 // #region bar
 export const BAR: OpcodeDef<'bar'> = {
   op: 'bar', group: 'Synchronization', unit: 'none',
-  summary: '__syncthreads(). The warp parks until every warp in its block has arrived, then they are all released together.',
+  summary: '__syncthreads(). The warp parks until every warp in its block has arrived, then they are all released together, after the preset\'s barrier latency.',
   execute(_s, env) {
     env.arriveAtBarrier();
   },

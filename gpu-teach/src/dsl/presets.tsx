@@ -1,7 +1,7 @@
 /**
  * presets.tsx — GPUs "in the spirit of" real generations.
  *
- * The numbers are illustrative, not datasheet values, and every preset is
+ * Except for RTX3080, the numbers are illustrative, not datasheet values. Every preset is
  * scaled down to a handful of SMs so the simulator runs instantly. What's
  * faithful is the *shape* of each design: which features exist and which way
  * each knob moved over time.
@@ -53,6 +53,34 @@ export const Ampere = (
     </SM>
     <L2 kb={4096} latency={200} bytesPerCycle={128} />
     <DRAM bytesPerCycle={40} latency={400} />
+  </GPU>
+);
+
+/**
+ * The one MEASURED preset: an RTX 3080 12 GB (GA102), from the microbenchmarks
+ * in ground-truth/. `npm run validate` checks it against the recorded results.
+ *  - 4 of the card's 70 SMs, with 4/70 of its DRAM and L2 bandwidth (868 and
+ *    2571 GB/s at 1.8 GHz). L2 capacity is the full 6 MB.
+ *  - divergence is 'simt-stack' because that is how this card TIMES: both
+ *    sides of a divergent branch ran one after the other in every real-branch
+ *    test. The hardware itself supports independent thread scheduling.
+ *  - mmaCycles is 32: m16n8k16 FP16 with FP32 accumulate (FP16 accumulate: 16).
+ *  - L1 and shared memory share 128 KB; L1 was flat up to 96 KB with none used.
+ *  - DRAM latency is on top of L2 latency: 236 + 291 = 527 cycles in total.
+ */
+export const RTX3080 = (
+  <GPU name="RTX 3080 (measured)" era="Ampere GA102 (2020), measured" sms={4} clockGHz={1.8}>
+    <SM maxWarps={48} maxBlocks={16} registers={65536} aluLatency={4} sfuLatency={17} intPasses={2} sfuPasses={8} barrier={{ base: 22, perWarp: 1.75 }}>
+      <WarpSchedulers count={4} policy="gto" />
+      <Divergence model="simt-stack" />
+      <Coalescer sectorBytes={32} />
+      <SharedMemory kb={99} latency={23} />
+      <L1 kb={96} ways={4} latency={33} />
+      <TensorCores mmaCycles={32} />
+      <AsyncCopy />
+    </SM>
+    <L2 kb={6144} latency={236} bytesPerCycle={82} />
+    <DRAM bytesPerCycle={28} latency={291} />
   </GPU>
 );
 
@@ -325,4 +353,4 @@ export const Future = (
   </GPU>
 );
 
-export const PRESETS = { Minimal, Classic, Volta, Ampere, Hopper, Wave64, Wave32, ArcAlchemist, ArcBattlemage, VideoCoreIV, VideoCoreVII, AppleM1, AppleM5, Adreno6xx, Adreno7xx, Future };
+export const PRESETS = { Minimal, Classic, Volta, Ampere, RTX3080, Hopper, Wave64, Wave32, ArcAlchemist, ArcBattlemage, VideoCoreIV, VideoCoreVII, AppleM1, AppleM5, Adreno6xx, Adreno7xx, Future };
